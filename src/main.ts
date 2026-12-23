@@ -26,6 +26,7 @@ import {
   getLevelFromXp,
   getRankTitle
 } from './services/account';
+import { STORY_CHAPTERS, StoryChapter } from './services/story';
 import {
   ClientMessage,
   FXEvent,
@@ -90,6 +91,9 @@ let tutStep = 1;
 let authMode: 'login' | 'register' = 'login';
 let authSelectedAvatar = initialUser.avatar || '😎';
 let shopTab: 'tables' | 'decks' | 'effects' = 'tables';
+let activeStoryChapter: StoryChapter | null = null;
+let pendingDialogueChapter: StoryChapter | null = null;
+let dialogueMode: 'intro' | 'win' | 'lose' = 'intro';
 
 // Authoritative Host state
 const hostState = {
@@ -728,7 +732,28 @@ function applySnapshot(snap: StateSnapshot) {
       syncAccountUI();
       const rewardEl = $('resRewardStrip');
       rewardEl.style.display = 'block';
-      rewardEl.textContent = `🪙 +${reward.coinReward} Koin • ⭐ +${reward.xpReward} XP • 💾 Progress Otomatis Tersimpan!`;
+      if (activeStoryChapter) {
+        const wonStory = snap.roundResult.winnerSeat === snap.mySeat;
+        if (wonStory) {
+          const stRes = accountManager.completeStoryChapter(
+            activeStoryChapter.id,
+            activeStoryChapter.rewardCoins,
+            activeStoryChapter.rewardXp
+          );
+          syncAccountUI();
+          rewardEl.textContent = `🏆 BAB ${activeStoryChapter.id} TAKLUK! +${reward.coinReward + stRes.bonusCoins} 🪙 Koin • +${reward.xpReward + stRes.bonusXp} XP`;
+        } else {
+          rewardEl.textContent = `🪙 +${reward.coinReward} Koin • ⭐ +${reward.xpReward} XP • Coba lagi untuk kalahkan ${activeStoryChapter.bossName}!`;
+        }
+        // Show Boss post-match dialogue right over result
+        const ch = activeStoryChapter;
+        setTimeout(() => {
+          $('resultModal').classList.remove('open');
+          openDialogue(ch, wonStory ? 'win' : 'lose');
+        }, 900);
+      } else {
+        rewardEl.textContent = `🪙 +${reward.coinReward} Koin • ⭐ +${reward.xpReward} XP • 💾 Progress Otomatis Tersimpan!`;
+      }
     }
   }
 
@@ -861,7 +886,7 @@ function renderFromSnapshot(snap: StateSnapshot, dealAnim: boolean) {
     roomPill.style.display = 'none';
   }
 
-  $('roundPill').textContent = `Ronde ${snap.round}`;
+  $('roundPill').textContent = activeStoryChapter ? `📖 Bab ${activeStoryChapter.id}` : `Ronde ${snap.round}`;
   const diffNames = { easy: 'Santai', normal: 'Standar', pro: 'Pro' };
   $('diffPill').textContent = `AI: ${diffNames[snap.settings.difficulty]}`;
 
@@ -1277,6 +1302,7 @@ function setLobbyError(msg: string, isOk = false) {
 function leaveToHomeMenu() {
   if (hostState.aiTimer) clearTimeout(hostState.aiTimer);
   peerManager.destroy();
+  activeStoryChapter = null;
   hostState.isOnline = false;
   hostState.roomCode = null;
   hostState.phase = 'lobby';
@@ -1285,10 +1311,12 @@ function leaveToHomeMenu() {
   lastRenderedRound = 0;
   wasMyTurn = false;
   $('resultModal').classList.remove('open');
+  $('dialogueModal').classList.remove('open');
   $('lobbyModal').classList.add('open');
-  $('lobbyHomeView').style.display = 'block';
+  $('lobbyHomeView').style.display = 'flex';
   $('lobbyRoomView').style.display = 'none';
   setLobbyError('');
+  syncAccountUI();
   const url = new URL(window.location.href);
   if (url.searchParams.has('room')) {
     url.searchParams.delete('room');
@@ -1299,18 +1327,21 @@ function leaveToHomeMenu() {
 $('btnStartSolo').addEventListener('click', () => {
   syncProfileFromInputs();
   peerManager.destroy();
+  activeStoryChapter = null;
   hostState.isOnline = false;
   hostState.roomCode = null;
   hostState.round = 1;
   hostState.lastWinner = null;
   hostState.logs = [];
   lastRenderedRound = 0;
+  applyActiveCosmetics();
   initHostPlayers();
   hostStartRound();
 });
 
 $('btnCreateRoom').addEventListener('click', () => {
   syncProfileFromInputs();
+  activeStoryChapter = null;
   setLobbyError('Membuka ruangan online...', true);
   hostState.isOnline = true;
   hostState.phase = 'lobby';
@@ -1318,6 +1349,7 @@ $('btnCreateRoom').addEventListener('click', () => {
   hostState.lastWinner = null;
   hostState.logs = [];
   lastRenderedRound = 0;
+  applyActiveCosmetics();
   initHostPlayers();
 
   peerManager.startHost({
@@ -1635,9 +1667,34 @@ window.addEventListener('keydown', e => {
 function applyActiveCosmetics() {
   const user = accountManager.getUser();
   const shell = $('appShell');
-  shell.setAttribute('data-table', user.progress.activeTable || 'emerald');
+  const tableId = activeStoryChapter ? activeStoryChapter.tableTheme : (user.progress.activeTable || 'emerald');
+  shell.setAttribute('data-table', tableId);
   shell.setAttribute('data-deck', user.progress.activeDeck || 'classic');
   shell.setAttribute('data-fx', user.progress.activeEffect || 'classic');
+}
+
+function updateHomeShowcaseAndStory() {
+  const user = accountManager.getUser();
+  const p = user.progress;
+  const completed = p.storyCompletedChapters || [];
+  const nextChapter =
+    STORY_CHAPTERS.find(c => !completed.includes(c.id)) || STORY_CHAPTERS[STORY_CHAPTERS.length - 1];
+
+  $('homeStoryTitle').textContent = completed.length >= STORY_CHAPTERS.length
+    ? '🏆 Legenda Nusantara (Tamat!)'
+    : 'Legenda Meja Nusantara';
+  $('homeStorySub').textContent = completed.length >= STORY_CHAPTERS.length
+    ? 'Semua 5 Bab ditaklukkan! Pilih bab mana saja untuk duel ulang.'
+    : `${nextChapter.title} • Hadiah +${nextChapter.rewardCoins} 🪙`;
+  $('homeStoryFill').style.width = `${Math.round((completed.length / STORY_CHAPTERS.length) * 100)}%`;
+  $('homeStoryPct').textContent = `${completed.length} / ${STORY_CHAPTERS.length} Bab`;
+  $('homeStoryBoss').textContent = nextChapter.bossAvatar;
+
+  const deck = CARD_DECKS.find(d => d.id === p.activeDeck) || CARD_DECKS[0];
+  const table = TABLE_THEMES.find(t => t.id === p.activeTable) || TABLE_THEMES[0];
+  const fx = VISUAL_EFFECTS.find(f => f.id === (p.activeEffect || 'classic')) || VISUAL_EFFECTS[0];
+  $('showcaseDeckLabel').textContent = `Deck: ${deck.name}`;
+  $('showcaseFxLabel').textContent = `Meja: ${table.name} • Efek: ${fx.name}`;
 }
 
 function syncAccountUI() {
@@ -1649,6 +1706,7 @@ function syncAccountUI() {
 
   myProfile = { name: user.username, avatar: user.avatar };
   applyActiveCosmetics();
+  updateHomeShowcaseAndStory();
 
   // Top bar wallet & account button
   $('walletCoins').textContent = user.isAdmin ? '∞ 999K' : p.coins.toLocaleString('id-ID');
@@ -1968,6 +2026,10 @@ function openShopModal() {
 
 $('btnOpenShop').addEventListener('click', openShopModal);
 $('btnLobbyShop').addEventListener('click', openShopModal);
+$('btnShowcaseShop').addEventListener('click', e => {
+  e.stopPropagation();
+  openShopModal();
+});
 $('walletPill').addEventListener('click', openShopModal);
 $('btnProfOpenShop').addEventListener('click', () => {
   $('authModal').classList.remove('open');
@@ -1977,6 +2039,205 @@ $('btnCloseShop').addEventListener('click', () => $('shopModal').classList.remov
 $('tabShopTables').addEventListener('click', () => { shopTab = 'tables'; renderShop(); });
 $('tabShopDecks').addEventListener('click', () => { shopTab = 'decks'; renderShop(); });
 $('tabShopEffects').addEventListener('click', () => { shopTab = 'effects'; renderShop(); });
+
+/* =========================================================
+ * INTERACTIVE 3D HERO CARD STAGE & STORY MODE CONTROLLER
+ * ========================================================= */
+const heroStage = $('heroCardStage');
+const heroFan = $('hero3dFan');
+
+heroStage.addEventListener('pointermove', e => {
+  const rect = heroStage.getBoundingClientRect();
+  const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2; // -1 .. 1
+  const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+  heroFan.style.transform = `rotateY(${(nx * 14).toFixed(1)}deg) rotateX(${(-ny * 10).toFixed(1)}deg)`;
+});
+heroStage.addEventListener('pointerleave', () => {
+  heroFan.style.transform = 'rotateY(0deg) rotateX(0deg)';
+});
+heroStage.addEventListener('click', e => {
+  if ((e.target as HTMLElement).closest('button')) return;
+  AudioFX.slam();
+  heroFan.classList.remove('pop-burst');
+  void heroFan.offsetWidth;
+  heroFan.classList.add('pop-burst');
+  const fx = accountManager.getUser().progress.activeEffect || 'classic';
+  triggerFxPreview(fx);
+});
+
+function renderStoryMap() {
+  const user = accountManager.getUser();
+  const completed = user.progress.storyCompletedChapters || [];
+  const maxUnlocked = user.isAdmin
+    ? STORY_CHAPTERS.length
+    : Math.min(STORY_CHAPTERS.length, completed.length + 1);
+
+  const list = $('storyChapterList');
+  list.innerHTML = '';
+
+  STORY_CHAPTERS.forEach(ch => {
+    const isDone = completed.includes(ch.id);
+    const isUnlocked = user.isAdmin || ch.id <= maxUnlocked || isDone;
+
+    const card = document.createElement('div');
+    card.className = `story-ch-card ${isDone ? 'completed' : isUnlocked ? 'unlocked' : 'locked'}`;
+    card.innerHTML = `
+      <div class="sch-left">
+        <div class="sch-av">${ch.bossAvatar}</div>
+        <div class="sch-info">
+          <div class="sch-title-row">
+            <span class="sch-title">${ch.title}</span>
+            <span class="sch-diff">${ch.difficultyLabel}</span>
+          </div>
+          <div class="sch-loc">📍 ${ch.location} • Bos: <strong>${ch.bossName}</strong></div>
+          <div class="sch-syn">${ch.synopsis}</div>
+        </div>
+      </div>
+      <div class="sch-right">
+        <span class="sch-reward">🪙 +${ch.rewardCoins} • ⭐ +${ch.rewardXp} XP</span>
+        <button type="button" class="btn ${isDone ? 'btn-pass' : 'btn-play'}" style="height:34px;padding:0 14px;font-size:12px" ${isUnlocked ? '' : 'disabled'}>
+          ${isDone ? '✓ Main Lagi' : isUnlocked ? '⚔️ Tantang!' : '🔒 Terkunci'}
+        </button>
+      </div>
+    `;
+
+    const btn = card.querySelector<HTMLButtonElement>('button');
+    btn?.addEventListener('click', () => {
+      if (!isUnlocked) return;
+      AudioFX.click();
+      $('storyModal').classList.remove('open');
+      openDialogue(ch, 'intro');
+    });
+
+    list.appendChild(card);
+  });
+}
+
+function openStoryModal() {
+  renderStoryMap();
+  $('storyModal').classList.add('open');
+}
+
+function openDialogue(chapter: StoryChapter, mode: 'intro' | 'win' | 'lose') {
+  pendingDialogueChapter = chapter;
+  dialogueMode = mode;
+
+  $('dlgChapterTag').textContent =
+    mode === 'intro' ? `BAB ${chapter.id} • ${chapter.location.toUpperCase()}`
+    : mode === 'win' ? `🏆 KEMENANGAN BAB ${chapter.id}!`
+    : `💥 KALAH DI BAB ${chapter.id}`;
+  $('dlgPortrait').textContent = chapter.bossAvatar;
+  $('dlgBossName').textContent = chapter.bossName;
+  $('dlgBossTitle').textContent = chapter.bossTitle;
+  $('dlgText').textContent =
+    mode === 'intro' ? `"${chapter.introQuote}"`
+    : mode === 'win' ? `"${chapter.winQuote}"`
+    : `"${chapter.loseQuote}"`;
+
+  const rewardPill = $('dlgRewardPill');
+  const cancelBtn = $('btnDlgCancel');
+  const actionBtn = $('btnDlgAction');
+
+  if (mode === 'intro') {
+    rewardPill.textContent = `Hadiah Kemenangan: 🪙 +${chapter.rewardCoins} Koin • ⭐ +${chapter.rewardXp} XP`;
+    cancelBtn.textContent = '← Pilih Bab Lain';
+    actionBtn.textContent = '⚔️ Mulai Duel!';
+  } else if (mode === 'win') {
+    const nextCh = STORY_CHAPTERS.find(c => c.id === chapter.id + 1);
+    rewardPill.textContent = nextCh
+      ? `🎉 Bab ${nextCh.id} (${nextCh.bossName}) kini terbuka!`
+      : '👑 SELAMAT! Kamu telah menamatkan seluruh Story Mode Nusantara!';
+    cancelBtn.textContent = '🗺️ Peta Story';
+    actionBtn.textContent = nextCh ? `Lanjut Bab ${nextCh.id} →` : '🏠 Kembali ke Home';
+  } else {
+    rewardPill.textContent = `Tips: Gunakan tombol 💡 Saran & Urut: Kombo untuk membalikkan keadaan!`;
+    cancelBtn.textContent = '🗺️ Peta Story';
+    actionBtn.textContent = '🔄 Tantang Lagi!';
+  }
+
+  $('dialogueModal').classList.add('open');
+}
+
+function startStoryChapter(chapter: StoryChapter) {
+  syncProfileFromInputs();
+  peerManager.destroy();
+  activeStoryChapter = chapter;
+  hostState.isOnline = false;
+  hostState.roomCode = null;
+  hostState.round = 1;
+  hostState.lastWinner = null;
+  hostState.logs = [];
+  hostState.settings.difficulty = chapter.difficulty;
+  lastRenderedRound = 0;
+
+  // Load Story Chapter Boss & Rivals into seats 1-3
+  hostState.players = [
+    {
+      seat: 0,
+      name: myProfile.name,
+      avatar: myProfile.avatar,
+      isBot: false,
+      persona: 'human',
+      chips: 1000,
+      wins: 0,
+      hand: [],
+      passed: false,
+      connected: true,
+      isHost: true,
+      peerId: null
+    },
+    ...chapter.opponents.map((opp, idx) => ({
+      seat: idx + 1,
+      name: opp.name,
+      avatar: opp.avatar,
+      isBot: true,
+      persona: opp.persona,
+      chips: 1000,
+      wins: 0,
+      hand: [],
+      passed: false,
+      connected: true,
+      isHost: false,
+      peerId: null
+    }))
+  ];
+
+  applyActiveCosmetics();
+  $('dialogueModal').classList.remove('open');
+  $('storyModal').classList.remove('open');
+  hostStartRound();
+  showToast(`📖 ${chapter.title} dimulai! Kalahkan ${chapter.bossName}!`);
+}
+
+$('btnOpenStory').addEventListener('click', () => {
+  AudioFX.click();
+  openStoryModal();
+});
+$('btnCloseStory').addEventListener('click', () => $('storyModal').classList.remove('open'));
+$('storyModal').addEventListener('click', e => {
+  if (e.target === $('storyModal')) $('storyModal').classList.remove('open');
+});
+
+$('btnDlgCancel').addEventListener('click', () => {
+  $('dialogueModal').classList.remove('open');
+  if (dialogueMode !== 'intro') leaveToHomeMenu();
+  openStoryModal();
+});
+
+$('btnDlgAction').addEventListener('click', () => {
+  if (!pendingDialogueChapter) return;
+  if (dialogueMode === 'intro' || dialogueMode === 'lose') {
+    startStoryChapter(pendingDialogueChapter);
+  } else {
+    const nextCh = STORY_CHAPTERS.find(c => c.id === pendingDialogueChapter!.id + 1);
+    $('dialogueModal').classList.remove('open');
+    if (nextCh) {
+      openDialogue(nextCh, 'intro');
+    } else {
+      leaveToHomeMenu();
+    }
+  }
+});
 
 // Boot account UI & cosmetics immediately
 syncAccountUI();
@@ -1989,4 +2250,5 @@ if (inviteRoom) {
   $<HTMLInputElement>('inputRoomCode').value = clean;
   setLobbyError(`Undangan Ruangan "${clean}" terdeteksi! Masukkan nama lalu klik Gabung →`, true);
 }
+
 

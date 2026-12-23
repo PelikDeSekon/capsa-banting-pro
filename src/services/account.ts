@@ -192,6 +192,7 @@ export interface AccountProgress {
   activeTable: string;
   activeDeck: string;
   activeEffect: string;
+  storyCompletedChapters: number[];
   lastDailyClaim: string | null; // YYYY-MM-DD
 }
 
@@ -238,6 +239,7 @@ export function createDefaultProgress(startingCoins = 1000): AccountProgress {
     activeTable: 'emerald',
     activeDeck: 'classic',
     activeEffect: 'classic',
+    storyCompletedChapters: [],
     lastDailyClaim: null
   };
 }
@@ -252,6 +254,7 @@ export function createAdminProgress(existing?: Partial<AccountProgress>): Accoun
     ownedTables: TABLE_THEMES.map(t => t.id),
     ownedDecks: CARD_DECKS.map(d => d.id),
     ownedEffects: VISUAL_EFFECTS.map(e => e.id),
+    storyCompletedChapters: existing?.storyCompletedChapters || [1, 2, 3, 4, 5],
     activeTable: existing?.activeTable || 'sultan-gold',
     activeDeck: existing?.activeDeck || 'sultan-foil',
     activeEffect: existing?.activeEffect || 'rainbow-holo'
@@ -574,6 +577,21 @@ export class AccountManager {
     this.current.progress.coins += 75;
     this.current.progress.xp += 30;
     this.save();
+  }
+
+  completeStoryChapter(chapterId: number, rewardCoins: number, rewardXp: number): { firstClear: boolean; bonusCoins: number; bonusXp: number } {
+    const p = this.current.progress;
+    if (!p.storyCompletedChapters) p.storyCompletedChapters = [];
+    const firstClear = !p.storyCompletedChapters.includes(chapterId);
+    if (firstClear) {
+      p.storyCompletedChapters.push(chapterId);
+    }
+    const bonusCoins = firstClear ? rewardCoins : Math.round(rewardCoins * 0.4);
+    const bonusXp = firstClear ? rewardXp : Math.round(rewardXp * 0.4);
+    p.coins += bonusCoins;
+    p.xp += bonusXp;
+    this.save();
+    return { firstClear, bonusCoins, bonusXp };
   }
 
   buyOrEquipTable(tableId: string): { ok: boolean; action: 'equipped' | 'bought' | 'insufficient'; item?: TableTheme } {
