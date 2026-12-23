@@ -970,3 +970,82 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: var(--acc
   .brand-sub, .hud-item.muted, .hud-sep:first-of-type { display: none; }
   .mode-grid, .tut-combo-grid, .shop-grid { grid-template-columns: 1fr; }
 }
+
+/* =========================================================
+ * ADMIN VIP & 5 VISUAL EFFECTS (data-fx on #appShell)
+ * ========================================================= */
+.shop-tabs-3 { grid-template-columns: repeat(3, 1fr); }
+
+.account-btn.is-admin {
+  background: linear-gradient(135deg, rgba(245, 200, 87, 0.3), rgba(239, 68, 68, 0.25));
+  border-color: rgba(245, 200, 87, 0.8);
+  color: #fef08a;
+  box-shadow: 0 0 14px rgba(245, 200, 87, 0.28);
+}
+
+.admin-vip-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 11px 14px; border-radius: 13px; margin-bottom: 12px;
+  background: linear-gradient(135deg, rgba(245, 200, 87, 0.22), rgba(244, 63, 94, 0.18));
+  border: 1.5px solid rgba(245, 200, 87, 0.65);
+  color: #fef08a; font-size: 12.5px;
+}
+
+.shop-preview-fx {
+  height: 64px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.35);
+}
+
+/* FX 1: Hujan Emas Sultan */
+.app-shell[data-fx="gold-aura"] .played-zone {
+  box-shadow: inset 0 0 42px rgba(245, 200, 87, 0.18), 0 0 28px rgba(245, 200, 87, 0.16);
+  border-color: rgba(245, 200, 87, 0.55);
+}
+.app-shell[data-fx="gold-aura"] .hand-container .card.selected {
+  box-shadow: 0 16px 32px rgba(234, 179, 8, 0.45), 0 0 0 3px rgba(253, 224, 71, 0.7);
+}
+
+/* FX 2: Petir Siber */
+.app-shell[data-fx="lightning"] .played-zone {
+  box-shadow: inset 0 0 42px rgba(34, 211, 238, 0.2), 0 0 28px rgba(34, 211, 238, 0.22);
+  border-color: rgba(34, 211, 238, 0.65);
+}
+.app-shell[data-fx="lightning"] .player-dock.my-turn {
+  border-top-color: rgba(34, 211, 238, 0.8);
+  box-shadow: inset 0 16px 40px -16px rgba(34, 211, 238, 0.45);
+}
+.app-shell[data-fx="lightning"] .hand-container .card.selected {
+  border-color: #22d3ee;
+  box-shadow: 0 16px 30px rgba(34, 211, 238, 0.45), 0 0 0 3px rgba(34, 211, 238, 0.65);
+}
+
+/* FX 3: Api Naga Nusantara */
+.app-shell[data-fx="dragon-fire"] .played-zone {
+  box-shadow: inset 0 0 44px rgba(249, 115, 22, 0.24), 0 0 32px rgba(239, 68, 68, 0.24);
+  border-color: rgba(249, 115, 22, 0.65);
+}
+.app-shell[data-fx="dragon-fire"] .player-dock.my-turn {
+  border-top-color: rgba(249, 115, 22, 0.85);
+  box-shadow: inset 0 18px 44px -16px rgba(239, 68, 68, 0.48);
+}
+.app-shell[data-fx="dragon-fire"] .hand-container .card.selected {
+  border-color: #f97316;
+  box-shadow: 0 16px 32px rgba(239, 68, 68, 0.5), 0 0 0 3px rgba(251, 146, 60, 0.72);
+}
+
+/* FX 4: Pelangi Hologram */
+@keyframes holoGlow {
+  0% { box-shadow: 0 14px 30px rgba(236, 72, 153, 0.45), 0 0 0 3px rgba(236, 72, 153, 0.7); border-color: #f472b6; }
+  33% { box-shadow: 0 14px 30px rgba(34, 211, 238, 0.45), 0 0 0 3px rgba(34, 211, 238, 0.7); border-color: #22d3ee; }
+  66% { box-shadow: 0 14px 30px rgba(250, 204, 21, 0.45), 0 0 0 3px rgba(250, 204, 21, 0.7); border-color: #facc15; }
+  100% { box-shadow: 0 14px 30px rgba(236, 72, 153, 0.45), 0 0 0 3px rgba(236, 72, 153, 0.7); border-color: #f472b6; }
+}
+.app-shell[data-fx="rainbow-holo"] .played-zone {
+  box-shadow: inset 0 0 42px rgba(168, 85, 247, 0.22), 0 0 32px rgba(56, 189, 248, 0.24);
+  border-color: rgba(232, 121, 249, 0.65);
+}
+.app-shell[data-fx="rainbow-holo"] .hand-container .card.selected {
+  animation: holoGlow 2.4s linear infinite;
+}
+

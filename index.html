@@ -538,6 +538,14 @@
           <div class="stat-box"><span class="stat-v" id="stItems">2/12</span><span class="stat-l">Koleksi</span></div>
         </div>
 
+        <div class="admin-vip-banner" id="adminVipBanner" style="display:none">
+          <div>
+            <strong>👑 MODE ADMIN VIP AKTIF</strong>
+            <div style="font-size:11px;opacity:0.9">Semua Tema Meja, Deck Kartu &amp; Efek Visual terbuka otomatis!</div>
+          </div>
+          <button type="button" class="icon-btn active" id="btnTestFx">✨ Tes Efek</button>
+        </div>
+
         <div class="daily-box">
           <div>
             <div style="font-weight:800;font-size:13px;color:var(--accent-gold)">🎁 Bonus Koin Harian</div>
@@ -564,21 +572,22 @@
     </div>
   </div>
 
-  <!-- MODAL: COSMETIC SHOP (TABLE THEMES & CARD DECKS) -->
+  <!-- MODAL: COSMETIC SHOP (TABLE THEMES, CARD DECKS & VISUAL EFFECTS) -->
   <div class="modal-backdrop" id="shopModal">
     <div class="modal-card shop-card">
       <div class="modal-title">
-        <span>🛒 Toko Meja &amp; Deck Kartu</span>
+        <span>🛒 Toko Meja, Kartu &amp; Efek</span>
         <div style="display:flex;align-items:center;gap:8px">
           <span class="pill coin-pill" style="cursor:default">🪙 <span id="shopCoins">1.000</span></span>
           <button class="icon-btn" id="btnCloseShop">✕</button>
         </div>
       </div>
-      <div class="modal-sub">Gunakan koin dari kemenangan, BOM kartu 2 (+75 🪙), dan bonus harian untuk membuka tampilan meja &amp; deck kartu eksklusif!</div>
+      <div class="modal-sub">Gunakan koin dari kemenangan, BOM kartu 2 (+75 🪙), dan bonus harian untuk membuka tampilan meja, deck kartu &amp; efek visual eksklusif!</div>
 
-      <div class="shop-tabs">
-        <button type="button" class="shop-tab active" id="tabShopTables">🎨 Tema Meja (6)</button>
-        <button type="button" class="shop-tab" id="tabShopDecks">🃏 Deck Kartu (6)</button>
+      <div class="shop-tabs shop-tabs-3">
+        <button type="button" class="shop-tab active" id="tabShopTables">🎨 Meja (6)</button>
+        <button type="button" class="shop-tab" id="tabShopDecks">🃏 Kartu (6)</button>
+        <button type="button" class="shop-tab" id="tabShopEffects">✨ Efek (5)</button>
       </div>
 
       <div class="shop-grid" id="shopGrid"></div>

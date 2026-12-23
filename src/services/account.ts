@@ -125,6 +125,58 @@ export const CARD_DECKS: CardDeckTheme[] = [
   }
 ];
 
+export interface VisualEffectTheme {
+  id: string;
+  name: string;
+  price: number;
+  desc: string;
+  previewBg: string;
+  previewIcon: string;
+}
+
+export const VISUAL_EFFECTS: VisualEffectTheme[] = [
+  {
+    id: 'classic',
+    name: 'Efek Klasik',
+    price: 0,
+    desc: 'Percikan api saat BOM kartu 2 dan konfeti saat menang ronde.',
+    previewBg: 'linear-gradient(135deg, #1e293b, #0f172a)',
+    previewIcon: '✨'
+  },
+  {
+    id: 'gold-aura',
+    name: 'Hujan Emas Sultan',
+    price: 1100,
+    desc: 'Kilau emas mewah di meja + hujan partikel emas setiap banting kartu!',
+    previewBg: 'linear-gradient(135deg, #78350f, #eab308)',
+    previewIcon: '🪙'
+  },
+  {
+    id: 'lightning',
+    name: 'Petir Siber',
+    price: 1500,
+    desc: 'Kilatan petir cyan menyala & percikan listrik setiap banting kombo!',
+    previewBg: 'linear-gradient(135deg, #0c4a6e, #22d3ee)',
+    previewIcon: '⚡'
+  },
+  {
+    id: 'dragon-fire',
+    name: 'Api Naga Nusantara',
+    price: 1900,
+    desc: 'Aura bara api menyala di giliran Anda + semburan api tiap banting!',
+    previewBg: 'linear-gradient(135deg, #7f1d1d, #f97316)',
+    previewIcon: '🔥'
+  },
+  {
+    id: 'rainbow-holo',
+    name: 'Pelangi Hologram',
+    price: 2500,
+    desc: 'Bingkai kartu prismatik pelangi & ledakan bintang warna-warni!',
+    previewBg: 'linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4)',
+    previewIcon: '🌈'
+  }
+];
+
 export interface AccountProgress {
   coins: number;
   xp: number;
@@ -136,8 +188,10 @@ export interface AccountProgress {
   dragonsHit: number;
   ownedTables: string[];
   ownedDecks: string[];
+  ownedEffects: string[];
   activeTable: string;
   activeDeck: string;
+  activeEffect: string;
   lastDailyClaim: string | null; // YYYY-MM-DD
 }
 
@@ -147,6 +201,7 @@ export interface StoredAccount {
   avatar: string;
   salt: string;
   passwordHash: string;
+  isAdmin?: boolean;
   createdAt: number;
   updatedAt: number;
   progress: AccountProgress;
@@ -154,6 +209,7 @@ export interface StoredAccount {
 
 export interface ActiveUser {
   isGuest: boolean;
+  isAdmin: boolean;
   username: string;
   avatar: string;
   progress: AccountProgress;
@@ -162,6 +218,9 @@ export interface ActiveUser {
 const ACCOUNTS_KEY = 'cb_pro_accounts_v1';
 const SESSION_KEY = 'cb_pro_session_v1';
 const GUEST_KEY = 'cb_pro_guest_v1';
+
+export const ADMIN_USERNAME = 'admin';
+export const ADMIN_DEFAULT_PASS = 'admin123';
 
 export function createDefaultProgress(startingCoins = 1000): AccountProgress {
   return {
@@ -175,9 +234,27 @@ export function createDefaultProgress(startingCoins = 1000): AccountProgress {
     dragonsHit: 0,
     ownedTables: ['emerald'],
     ownedDecks: ['classic'],
+    ownedEffects: ['classic'],
     activeTable: 'emerald',
     activeDeck: 'classic',
+    activeEffect: 'classic',
     lastDailyClaim: null
+  };
+}
+
+export function createAdminProgress(existing?: Partial<AccountProgress>): AccountProgress {
+  const base = createDefaultProgress(999999);
+  return {
+    ...base,
+    ...existing,
+    coins: Math.max(999999, existing?.coins ?? 999999),
+    xp: Math.max(99999, existing?.xp ?? 99999),
+    ownedTables: TABLE_THEMES.map(t => t.id),
+    ownedDecks: CARD_DECKS.map(d => d.id),
+    ownedEffects: VISUAL_EFFECTS.map(e => e.id),
+    activeTable: existing?.activeTable || 'sultan-gold',
+    activeDeck: existing?.activeDeck || 'sultan-foil',
+    activeEffect: existing?.activeEffect || 'rainbow-holo'
   };
 }
 
@@ -223,7 +300,8 @@ export function getLevelFromXp(xp: number): { level: number; currentXp: number; 
   return { level, currentXp: rem, nextLevelXp: need };
 }
 
-export function getRankTitle(wins: number, coins: number): string {
+export function getRankTitle(wins: number, coins: number, isAdmin = false): string {
+  if (isAdmin) return '👑 ADMIN VIP';
   if (wins >= 15 || coins >= 5000) return 'Legenda Nusantara';
   if (wins >= 8 || coins >= 3000) return 'Dewa Capsa';
   if (wins >= 4 || coins >= 2000) return 'Master Meja';
@@ -241,24 +319,29 @@ export class AccountManager {
   private restoreSession(): ActiveUser {
     const sessionUser = localStorage.getItem(SESSION_KEY);
     if (sessionUser) {
+      const key = sessionUser.toLowerCase();
       const accounts = loadAccounts();
-      const acc = accounts[sessionUser.toLowerCase()];
+      const acc = accounts[key];
       if (acc) {
+        const isAdmin = Boolean(acc.isAdmin || key === ADMIN_USERNAME);
         return {
           isGuest: false,
+          isAdmin,
           username: acc.username,
           avatar: acc.avatar,
-          progress: { ...createDefaultProgress(), ...acc.progress }
+          progress: isAdmin
+            ? createAdminProgress(acc.progress)
+            : { ...createDefaultProgress(), ...acc.progress }
         };
       }
     }
-    // Load guest profile if present
     try {
       const raw = localStorage.getItem(GUEST_KEY);
       if (raw) {
         const g = JSON.parse(raw) as ActiveUser;
         return {
           isGuest: true,
+          isAdmin: false,
           username: g.username || localStorage.getItem('cb_nickname') || 'Tamu',
           avatar: g.avatar || localStorage.getItem('cb_avatar') || '😎',
           progress: { ...createDefaultProgress(800), ...g.progress }
@@ -268,6 +351,7 @@ export class AccountManager {
 
     return {
       isGuest: true,
+      isAdmin: false,
       username: localStorage.getItem('cb_nickname') || 'Tamu',
       avatar: localStorage.getItem('cb_avatar') || '😎',
       progress: createDefaultProgress(800)
@@ -289,7 +373,10 @@ export class AccountManager {
       const existing = accounts[key];
       if (existing) {
         existing.avatar = this.current.avatar;
-        existing.progress = { ...this.current.progress };
+        existing.isAdmin = this.current.isAdmin;
+        existing.progress = this.current.isAdmin
+          ? createAdminProgress(this.current.progress)
+          : { ...this.current.progress };
         existing.updatedAt = Date.now();
         saveAccounts(accounts);
       }
@@ -316,8 +403,12 @@ export class AccountManager {
       return { ok: false, error: 'Password minimal 4 karakter.' };
     }
 
-    const accounts = loadAccounts();
     const key = username.toLowerCase();
+    if (key === ADMIN_USERNAME) {
+      return { ok: false, error: 'Username "admin" sudah tersedia sebagai akun VIP bawaan. Silakan langsung Masuk (Login).' };
+    }
+
+    const accounts = loadAccounts();
     if (accounts[key]) {
       return { ok: false, error: `Username "${username}" sudah terdaftar. Silakan masuk atau pilih nama lain.` };
     }
@@ -325,9 +416,9 @@ export class AccountManager {
     const salt = randomSalt();
     const passwordHash = await hashPassword(password, salt);
 
-    // New registered accounts get 1.500 starting coins (or keep guest coins + 500 registration bonus!)
     const progress: AccountProgress = inheritGuestProgress && this.current.isGuest
       ? {
+          ...createDefaultProgress(1500),
           ...this.current.progress,
           coins: Math.max(1500, this.current.progress.coins + 500)
         }
@@ -339,6 +430,7 @@ export class AccountManager {
       avatar,
       salt,
       passwordHash,
+      isAdmin: false,
       createdAt: Date.now(),
       updatedAt: Date.now(),
       progress
@@ -350,6 +442,7 @@ export class AccountManager {
 
     this.current = {
       isGuest: false,
+      isAdmin: false,
       username,
       avatar,
       progress: { ...progress }
@@ -362,6 +455,50 @@ export class AccountManager {
     if (!key || !password) return { ok: false, error: 'Isi username dan password.' };
 
     const accounts = loadAccounts();
+
+    // Built-in VIP Admin Account (admin / admin123) — unlocks ALL tables, decks & visual effects!
+    if (key === ADMIN_USERNAME) {
+      let acc = accounts[ADMIN_USERNAME];
+      if (!acc) {
+        if (password !== ADMIN_DEFAULT_PASS) {
+          return { ok: false, error: 'Password admin salah.' };
+        }
+        const salt = randomSalt();
+        const passwordHash = await hashPassword(ADMIN_DEFAULT_PASS, salt);
+        acc = {
+          username: 'Admin',
+          usernameLower: ADMIN_USERNAME,
+          avatar: '👑',
+          salt,
+          passwordHash,
+          isAdmin: true,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+          progress: createAdminProgress()
+        };
+        accounts[ADMIN_USERNAME] = acc;
+        saveAccounts(accounts);
+      } else {
+        const hash = await hashPassword(password, acc.salt);
+        if (hash !== acc.passwordHash) {
+          return { ok: false, error: 'Password admin salah.' };
+        }
+        acc.isAdmin = true;
+        acc.progress = createAdminProgress(acc.progress);
+        saveAccounts(accounts);
+      }
+
+      localStorage.setItem(SESSION_KEY, ADMIN_USERNAME);
+      this.current = {
+        isGuest: false,
+        isAdmin: true,
+        username: acc.username,
+        avatar: acc.avatar,
+        progress: createAdminProgress(acc.progress)
+      };
+      return { ok: true };
+    }
+
     const acc = accounts[key];
     if (!acc) return { ok: false, error: 'Akun tidak ditemukan. Silakan buat akun terlebih dahulu.' };
 
@@ -373,9 +510,12 @@ export class AccountManager {
     localStorage.setItem(SESSION_KEY, key);
     this.current = {
       isGuest: false,
+      isAdmin: Boolean(acc.isAdmin),
       username: acc.username,
       avatar: acc.avatar,
-      progress: { ...createDefaultProgress(), ...acc.progress }
+      progress: acc.isAdmin
+        ? createAdminProgress(acc.progress)
+        : { ...createDefaultProgress(), ...acc.progress }
     };
     return { ok: true };
   }
@@ -406,7 +546,7 @@ export class AccountManager {
   recordRoundResult(opts: { won: boolean; isDragon: boolean; chipDelta: number }) {
     const p = this.current.progress;
     p.gamesPlayed++;
-    let coinReward = 25; // Participation coins so players never get stuck
+    let coinReward = 25;
     let xpReward = 25;
 
     if (opts.won) {
@@ -441,7 +581,8 @@ export class AccountManager {
     if (!item) return { ok: false, action: 'insufficient' };
     const p = this.current.progress;
 
-    if (p.ownedTables.includes(tableId)) {
+    if (this.current.isAdmin || p.ownedTables.includes(tableId)) {
+      if (!p.ownedTables.includes(tableId)) p.ownedTables.push(tableId);
       p.activeTable = tableId;
       this.save();
       return { ok: true, action: 'equipped', item };
@@ -463,7 +604,8 @@ export class AccountManager {
     if (!item) return { ok: false, action: 'insufficient' };
     const p = this.current.progress;
 
-    if (p.ownedDecks.includes(deckId)) {
+    if (this.current.isAdmin || p.ownedDecks.includes(deckId)) {
+      if (!p.ownedDecks.includes(deckId)) p.ownedDecks.push(deckId);
       p.activeDeck = deckId;
       this.save();
       return { ok: true, action: 'equipped', item };
@@ -476,6 +618,30 @@ export class AccountManager {
     p.coins -= item.price;
     p.ownedDecks.push(deckId);
     p.activeDeck = deckId;
+    this.save();
+    return { ok: true, action: 'bought', item };
+  }
+
+  buyOrEquipEffect(effectId: string): { ok: boolean; action: 'equipped' | 'bought' | 'insufficient'; item?: VisualEffectTheme } {
+    const item = VISUAL_EFFECTS.find(e => e.id === effectId);
+    if (!item) return { ok: false, action: 'insufficient' };
+    const p = this.current.progress;
+    if (!p.ownedEffects) p.ownedEffects = ['classic'];
+
+    if (this.current.isAdmin || p.ownedEffects.includes(effectId)) {
+      if (!p.ownedEffects.includes(effectId)) p.ownedEffects.push(effectId);
+      p.activeEffect = effectId;
+      this.save();
+      return { ok: true, action: 'equipped', item };
+    }
+
+    if (p.coins < item.price) {
+      return { ok: false, action: 'insufficient', item };
+    }
+
+    p.coins -= item.price;
+    p.ownedEffects.push(effectId);
+    p.activeEffect = effectId;
     this.save();
     return { ok: true, action: 'bought', item };
   }
@@ -497,7 +663,9 @@ export class AccountManager {
       if (!data || data.v !== 1 || !data.progress) {
         return { ok: false, error: 'Kode Save tidak valid.' };
       }
-      this.current.progress = { ...createDefaultProgress(), ...data.progress };
+      this.current.progress = this.current.isAdmin
+        ? createAdminProgress(data.progress)
+        : { ...createDefaultProgress(), ...data.progress };
       if (data.avatar) this.current.avatar = data.avatar;
       this.save();
       return { ok: true };
@@ -508,3 +676,4 @@ export class AccountManager {
 }
 
 export const accountManager = new AccountManager();
+

@@ -21,6 +21,7 @@ import { PeerManager } from './net/multiplayer';
 import {
   CARD_DECKS,
   TABLE_THEMES,
+  VISUAL_EFFECTS,
   accountManager,
   getLevelFromXp,
   getRankTitle
@@ -88,7 +89,7 @@ let wasMyTurn = false;
 let tutStep = 1;
 let authMode: 'login' | 'register' = 'login';
 let authSelectedAvatar = initialUser.avatar || '😎';
-let shopTab: 'tables' | 'decks' = 'tables';
+let shopTab: 'tables' | 'decks' | 'effects' = 'tables';
 
 // Authoritative Host state
 const hostState = {
@@ -133,33 +134,39 @@ interface Particle {
 const fxParticles: Particle[] = [];
 let fxAnimId: number | null = null;
 
-function spawnParticles(mode: 'confetti' | 'fire') {
+function spawnParticles(mode: 'confetti' | 'fire' | 'gold' | 'lightning' | 'rainbow', customCount?: number) {
   const canvas = $<HTMLCanvasElement>('fxCanvas');
   if (!canvas) return;
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
   const cx = canvas.width / 2;
-  const cy = mode === 'fire' ? canvas.height * 0.48 : canvas.height * 0.35;
-  const colors = mode === 'fire'
-    ? ['#f59e0b', '#ef4444', '#fde047', '#fb923c', '#ffffff']
-    : ['#f5c857', '#34d399', '#38bdf8', '#f43f5e', '#a78bfa', '#fef08a'];
-  const count = mode === 'fire' ? 55 : 85;
+  const cy = mode === 'confetti' ? canvas.height * 0.35 : canvas.height * 0.48;
+
+  const palette: Record<typeof mode, string[]> = {
+    fire: ['#f59e0b', '#ef4444', '#fde047', '#fb923c', '#ffffff'],
+    gold: ['#fde047', '#f5c857', '#eab308', '#fef08a', '#ffffff'],
+    lightning: ['#22d3ee', '#38bdf8', '#e0f2fe', '#818cf8', '#ffffff'],
+    rainbow: ['#f472b6', '#a78bfa', '#22d3ee', '#34d399', '#facc15', '#fb7185'],
+    confetti: ['#f5c857', '#34d399', '#38bdf8', '#f43f5e', '#a78bfa', '#fef08a']
+  };
+  const colors = palette[mode];
+  const count = customCount ?? (mode === 'confetti' ? 85 : 50);
 
   for (let i = 0; i < count; i++) {
     const angle = Math.random() * Math.PI * 2;
-    const speed = mode === 'fire' ? 4 + Math.random() * 11 : 3 + Math.random() * 9;
+    const speed = mode === 'lightning' ? 6 + Math.random() * 13 : 3.5 + Math.random() * 9.5;
     fxParticles.push({
-      x: cx + (Math.random() - 0.5) * 40,
+      x: cx + (Math.random() - 0.5) * 50,
       y: cy + (Math.random() - 0.5) * 30,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed - (mode === 'confetti' ? 4 : 2),
-      size: mode === 'fire' ? 3 + Math.random() * 4 : 5 + Math.random() * 6,
+      size: mode === 'confetti' || mode === 'rainbow' ? 5 + Math.random() * 6 : 3 + Math.random() * 4.5,
       color: colors[Math.floor(Math.random() * colors.length)],
       rot: Math.random() * Math.PI * 2,
-      vrot: (Math.random() - 0.5) * 0.25,
+      vrot: (Math.random() - 0.5) * 0.28,
       life: 0,
-      maxLife: mode === 'fire' ? 36 + Math.random() * 24 : 75 + Math.random() * 45,
-      shape: mode === 'fire' ? 'circle' : 'rect'
+      maxLife: mode === 'confetti' ? 75 + Math.random() * 45 : 34 + Math.random() * 24,
+      shape: mode === 'fire' || mode === 'gold' || mode === 'lightning' ? 'circle' : 'rect'
     });
   }
 
@@ -669,10 +676,18 @@ function applySnapshot(snap: StateSnapshot) {
 
   if (snap.fx && snap.fx.seq > lastFxSeq) {
     lastFxSeq = snap.fx.seq;
-    if (snap.fx.sound === 'play') AudioFX.playCard();
-    else if (snap.fx.sound === 'pass') AudioFX.pass();
-    else if (snap.fx.sound === 'slam') { AudioFX.slam(); spawnParticles('fire'); }
-    else if (snap.fx.sound === 'emote') AudioFX.emote();
+    const activeFx = accountManager.getUser().progress.activeEffect || 'classic';
+    if (snap.fx.sound === 'play') {
+      AudioFX.playCard();
+      if (activeFx === 'gold-aura') spawnParticles('gold', 24);
+      else if (activeFx === 'lightning') spawnParticles('lightning', 26);
+      else if (activeFx === 'dragon-fire') spawnParticles('fire', 26);
+      else if (activeFx === 'rainbow-holo') spawnParticles('rainbow', 28);
+    } else if (snap.fx.sound === 'pass') AudioFX.pass();
+    else if (snap.fx.sound === 'slam') {
+      AudioFX.slam();
+      spawnParticles(activeFx === 'lightning' ? 'lightning' : activeFx === 'rainbow-holo' ? 'rainbow' : 'fire', 65);
+    } else if (snap.fx.sound === 'emote') AudioFX.emote();
     else if (snap.fx.sound === 'join') AudioFX.join();
     else if (snap.fx.sound === 'win') {
       if (snap.roundResult && snap.roundResult.winnerSeat === snap.mySeat) {
@@ -1622,27 +1637,32 @@ function applyActiveCosmetics() {
   const shell = $('appShell');
   shell.setAttribute('data-table', user.progress.activeTable || 'emerald');
   shell.setAttribute('data-deck', user.progress.activeDeck || 'classic');
+  shell.setAttribute('data-fx', user.progress.activeEffect || 'classic');
 }
 
 function syncAccountUI() {
   const user = accountManager.getUser();
   const p = user.progress;
   const lvl = getLevelFromXp(p.xp);
-  const title = getRankTitle(p.wins, p.coins);
+  const title = getRankTitle(p.wins, p.coins, user.isAdmin);
+  const ownedEffects = p.ownedEffects || ['classic'];
 
   myProfile = { name: user.username, avatar: user.avatar };
   applyActiveCosmetics();
 
   // Top bar wallet & account button
-  $('walletCoins').textContent = p.coins.toLocaleString('id-ID');
-  $('shopCoins').textContent = p.coins.toLocaleString('id-ID');
+  $('walletCoins').textContent = user.isAdmin ? '∞ 999K' : p.coins.toLocaleString('id-ID');
+  $('shopCoins').textContent = user.isAdmin ? '∞ VIP' : p.coins.toLocaleString('id-ID');
 
   const canDaily = accountManager.canClaimDailyBonus();
   $('btnDailyBonusTop').style.display = canDaily ? 'inline-flex' : 'none';
 
   const accBtn = $('btnOpenAccount');
+  accBtn.classList.toggle('is-admin', user.isAdmin);
   if (user.isGuest) {
     accBtn.textContent = '👤 Masuk';
+  } else if (user.isAdmin) {
+    accBtn.textContent = '👑 ADMIN VIP';
   } else {
     accBtn.textContent = `${user.avatar} ${user.username} (Lv.${lvl.level})`;
   }
@@ -1655,6 +1675,11 @@ function syncAccountUI() {
     $('btnLobbyAuth').textContent = '👤 Login / Daftar';
     $('guestProfileBox').style.display = 'flex';
     $<HTMLInputElement>('inputNickname').value = user.username;
+  } else if (user.isAdmin) {
+    $('lasName').textContent = `👑 Admin VIP • Semua Tampilan & Efek Terbuka!`;
+    $('lasMeta').textContent = `🪙 Unlimited • 6 Meja + 6 Kartu + 5 Efek Visual Aktif`;
+    $('btnLobbyAuth').textContent = '👑 Profil Admin';
+    $('guestProfileBox').style.display = 'none';
   } else {
     $('lasName').textContent = `${user.username} • Lv.${lvl.level} (${title})`;
     $('lasMeta').textContent = `🪙 ${p.coins.toLocaleString('id-ID')} Koin • Menang ${p.wins}/${p.gamesPlayed} • 💾 Tersimpan`;
@@ -1665,18 +1690,21 @@ function syncAccountUI() {
   // Profile modal stats
   $('profAvatar').textContent = user.avatar;
   $('profName').textContent = user.username;
-  $('profLevel').textContent = `Lv. ${lvl.level}`;
+  $('profLevel').textContent = user.isAdmin ? '👑 ADMIN' : `Lv. ${lvl.level}`;
   $('profRankTitle').textContent = `Gelar: ${title}`;
-  $('profXpFill').style.width = `${Math.min(100, Math.round((lvl.currentXp / lvl.nextLevelXp) * 100))}%`;
-  $('profXpLabel').textContent = `${lvl.currentXp} / ${lvl.nextLevelXp} XP menuju Lv. ${lvl.level + 1}`;
-  $('profCoins').textContent = `🪙 ${p.coins.toLocaleString('id-ID')}`;
+  $('profXpFill').style.width = user.isAdmin ? '100%' : `${Math.min(100, Math.round((lvl.currentXp / lvl.nextLevelXp) * 100))}%`;
+  $('profXpLabel').textContent = user.isAdmin ? 'MAX LEVEL • VIP ALL-UNLOCKED' : `${lvl.currentXp} / ${lvl.nextLevelXp} XP menuju Lv. ${lvl.level + 1}`;
+  $('profCoins').textContent = user.isAdmin ? '🪙 ∞ VIP' : `🪙 ${p.coins.toLocaleString('id-ID')}`;
+  $('adminVipBanner').style.display = user.isAdmin ? 'flex' : 'none';
 
   $('stGames').textContent = String(p.gamesPlayed);
   $('stWins').textContent = String(p.wins);
   $('stRate').textContent = p.gamesPlayed > 0 ? `${Math.round((p.wins / p.gamesPlayed) * 100)}%` : '0%';
   $('stStreak').textContent = String(p.bestStreak);
   $('stBombs').textContent = String(p.bombsLanded);
-  $('stItems').textContent = `${p.ownedTables.length + p.ownedDecks.length}/${TABLE_THEMES.length + CARD_DECKS.length}`;
+  const totalItems = TABLE_THEMES.length + CARD_DECKS.length + VISUAL_EFFECTS.length;
+  const ownedCount = p.ownedTables.length + p.ownedDecks.length + ownedEffects.length;
+  $('stItems').textContent = `${ownedCount}/${totalItems}`;
 
   const dailyBtn = $<HTMLButtonElement>('btnClaimDailyProfile');
   if (canDaily) {
@@ -1798,19 +1826,36 @@ $('btnImportSave').addEventListener('click', () => {
 });
 
 // Cosmetic Shop
+function triggerFxPreview(effectId: string) {
+  if (effectId === 'gold-aura') spawnParticles('gold', 50);
+  else if (effectId === 'lightning') spawnParticles('lightning', 55);
+  else if (effectId === 'dragon-fire') spawnParticles('fire', 55);
+  else if (effectId === 'rainbow-holo') spawnParticles('rainbow', 65);
+  else spawnParticles('confetti', 45);
+}
+
+$('btnTestFx').addEventListener('click', () => {
+  const fx = accountManager.getUser().progress.activeEffect || 'rainbow-holo';
+  AudioFX.slam();
+  triggerFxPreview(fx);
+  showToast('✨ Efek Visual aktif sedang diuji!');
+});
+
 function renderShop() {
   const user = accountManager.getUser();
   const p = user.progress;
-  $('shopCoins').textContent = p.coins.toLocaleString('id-ID');
+  const ownedEffects = p.ownedEffects || ['classic'];
+  $('shopCoins').textContent = user.isAdmin ? '∞ VIP' : p.coins.toLocaleString('id-ID');
   $('tabShopTables').classList.toggle('active', shopTab === 'tables');
   $('tabShopDecks').classList.toggle('active', shopTab === 'decks');
+  $('tabShopEffects').classList.toggle('active', shopTab === 'effects');
 
   const grid = $('shopGrid');
   grid.innerHTML = '';
 
   if (shopTab === 'tables') {
     TABLE_THEMES.forEach(item => {
-      const owned = p.ownedTables.includes(item.id);
+      const owned = user.isAdmin || p.ownedTables.includes(item.id);
       const equipped = p.activeTable === item.id;
       const canAfford = p.coins >= item.price;
 
@@ -1821,7 +1866,7 @@ function renderShop() {
         <div class="shop-item-name">${item.name}</div>
         <div class="shop-item-desc">${item.desc}</div>
         <div class="shop-item-foot">
-          <span class="shop-price">${item.price === 0 ? 'GRATIS' : `🪙 ${item.price.toLocaleString('id-ID')}`}</span>
+          <span class="shop-price">${user.isAdmin ? '👑 UNLOCKED' : item.price === 0 ? 'GRATIS' : `🪙 ${item.price.toLocaleString('id-ID')}`}</span>
           <button type="button" class="shop-action-btn ${equipped ? 'equipped' : owned ? 'equip' : 'buy'}" ${!owned && !canAfford ? 'disabled' : ''}>
             ${equipped ? '✓ Dipakai' : owned ? 'Pakai' : canAfford ? 'Beli & Pakai' : `Kurang ${(item.price - p.coins).toLocaleString('id-ID')}`}
           </button>
@@ -1842,9 +1887,9 @@ function renderShop() {
       });
       grid.appendChild(card);
     });
-  } else {
+  } else if (shopTab === 'decks') {
     CARD_DECKS.forEach(item => {
-      const owned = p.ownedDecks.includes(item.id);
+      const owned = user.isAdmin || p.ownedDecks.includes(item.id);
       const equipped = p.activeDeck === item.id;
       const canAfford = p.coins >= item.price;
 
@@ -1858,7 +1903,7 @@ function renderShop() {
         <div class="shop-item-name">${item.name}</div>
         <div class="shop-item-desc">${item.desc}</div>
         <div class="shop-item-foot">
-          <span class="shop-price">${item.price === 0 ? 'GRATIS' : `🪙 ${item.price.toLocaleString('id-ID')}`}</span>
+          <span class="shop-price">${user.isAdmin ? '👑 UNLOCKED' : item.price === 0 ? 'GRATIS' : `🪙 ${item.price.toLocaleString('id-ID')}`}</span>
           <button type="button" class="shop-action-btn ${equipped ? 'equipped' : owned ? 'equip' : 'buy'}" ${!owned && !canAfford ? 'disabled' : ''}>
             ${equipped ? '✓ Dipakai' : owned ? 'Pakai' : canAfford ? 'Beli & Pakai' : `Kurang ${(item.price - p.coins).toLocaleString('id-ID')}`}
           </button>
@@ -1875,6 +1920,40 @@ function renderShop() {
           syncAccountUI();
           renderShop();
           showToast(res.action === 'bought' ? `🃏 Deck "${item.name}" dibeli & dipakai!` : `🃏 Deck "${item.name}" aktif!`);
+        }
+      });
+      grid.appendChild(card);
+    });
+  } else {
+    VISUAL_EFFECTS.forEach(item => {
+      const owned = user.isAdmin || ownedEffects.includes(item.id);
+      const equipped = (p.activeEffect || 'classic') === item.id;
+      const canAfford = p.coins >= item.price;
+
+      const card = document.createElement('div');
+      card.className = `shop-item ${equipped ? 'equipped' : ''}`;
+      card.innerHTML = `
+        <div class="shop-preview-fx" style="background:${item.previewBg}">${item.previewIcon}</div>
+        <div class="shop-item-name">${item.name}</div>
+        <div class="shop-item-desc">${item.desc}</div>
+        <div class="shop-item-foot">
+          <span class="shop-price">${user.isAdmin ? '👑 UNLOCKED' : item.price === 0 ? 'GRATIS' : `🪙 ${item.price.toLocaleString('id-ID')}`}</span>
+          <button type="button" class="shop-action-btn ${equipped ? 'equipped' : owned ? 'equip' : 'buy'}" ${!owned && !canAfford ? 'disabled' : ''}>
+            ${equipped ? '✓ Dipakai' : owned ? 'Pakai' : canAfford ? 'Beli & Pakai' : `Kurang ${(item.price - p.coins).toLocaleString('id-ID')}`}
+          </button>
+        </div>
+      `;
+
+      const btn = card.querySelector<HTMLButtonElement>('.shop-action-btn');
+      btn?.addEventListener('click', () => {
+        if (equipped) return;
+        const res = accountManager.buyOrEquipEffect(item.id);
+        if (res.ok) {
+          AudioFX.coin();
+          triggerFxPreview(item.id);
+          syncAccountUI();
+          renderShop();
+          showToast(res.action === 'bought' ? `✨ Efek "${item.name}" dibeli & aktif!` : `✨ Efek "${item.name}" aktif!`);
         }
       });
       grid.appendChild(card);
@@ -1897,6 +1976,7 @@ $('btnProfOpenShop').addEventListener('click', () => {
 $('btnCloseShop').addEventListener('click', () => $('shopModal').classList.remove('open'));
 $('tabShopTables').addEventListener('click', () => { shopTab = 'tables'; renderShop(); });
 $('tabShopDecks').addEventListener('click', () => { shopTab = 'decks'; renderShop(); });
+$('tabShopEffects').addEventListener('click', () => { shopTab = 'effects'; renderShop(); });
 
 // Boot account UI & cosmetics immediately
 syncAccountUI();
