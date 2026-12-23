@@ -1384,4 +1384,175 @@ input[type="text"]:focus, input[type="password"]:focus { border-color: var(--acc
   .hero-3d-fan .hero-card { width: 72px; height: 104px; margin-left: -28px; }
 }
 
+/* =========================================================
+ * SCREEN-EDGE DRAMATIC FLASH OVERLAY
+ * ========================================================= */
+.fx-flash-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 54;
+  opacity: 0;
+  transition: opacity 0.35s ease-out;
+}
+.fx-flash-overlay.flash {
+  opacity: 1;
+  transition: opacity 0.05s ease-in;
+}
+
+/* =========================================================
+ * +4 NEW TABLE THEMES (Total 10)
+ * ========================================================= */
+.app-shell[data-table="jade-dragon"] {
+  --felt-center: #0d7a5f; --felt-mid: #084a39; --felt-edge: #032119; --panel-bg: rgba(4, 28, 22, 0.9); --panel-border: rgba(52, 211, 153, 0.42);
+}
+.app-shell[data-table="jade-dragon"] .table-ring {
+  border-color: rgba(52, 211, 153, 0.5);
+  box-shadow: inset 0 0 100px rgba(16, 185, 129, 0.16), 0 0 28px rgba(52, 211, 153, 0.2), 0 0 0 12px rgba(6, 36, 28, 0.65), 0 0 0 14px rgba(52, 211, 153, 0.32);
+}
+
+.app-shell[data-table="arctic-ice"] {
+  --felt-center: #0e608a; --felt-mid: #093b57; --felt-edge: #041826; --panel-bg: rgba(6, 26, 40, 0.9); --panel-border: rgba(125, 211, 252, 0.45);
+}
+.app-shell[data-table="arctic-ice"] .table-ring {
+  border-color: rgba(125, 211, 252, 0.58);
+  box-shadow: inset 0 0 96px rgba(186, 230, 253, 0.15), 0 0 30px rgba(56, 189, 248, 0.24), 0 0 0 12px rgba(8, 32, 50, 0.65), 0 0 0 14px rgba(125, 211, 252, 0.35);
+}
+
+.app-shell[data-table="galaxy-nebula"] {
+  --felt-center: #3b1d78; --felt-mid: #1e0d42; --felt-edge: #080317; --panel-bg: rgba(14, 6, 34, 0.92); --panel-border: rgba(167, 139, 250, 0.45);
+}
+.app-shell[data-table="galaxy-nebula"] .table-ring {
+  border-color: rgba(167, 139, 250, 0.62);
+  box-shadow: inset 0 0 100px rgba(139, 92, 246, 0.22), 0 0 36px rgba(167, 139, 250, 0.32), 0 0 0 12px rgba(18, 8, 42, 0.72), 0 0 0 14px rgba(34, 211, 238, 0.38);
+}
+
+.app-shell[data-table="volcanic-lava"] {
+  --felt-center: #7c2d12; --felt-mid: #431407; --felt-edge: #170502; --panel-bg: rgba(28, 9, 4, 0.92); --panel-border: rgba(251, 146, 60, 0.48);
+}
+.app-shell[data-table="volcanic-lava"] .table-ring {
+  border-color: rgba(251, 146, 60, 0.65);
+  box-shadow: inset 0 0 100px rgba(239, 68, 68, 0.24), 0 0 34px rgba(249, 115, 22, 0.32), 0 0 0 12px rgba(36, 10, 4, 0.76), 0 0 0 14px rgba(251, 146, 60, 0.4);
+}
+
+/* =========================================================
+ * +4 NEW CARD DECKS (Total 10)
+ * ========================================================= */
+/* Naga Merah */
+.app-shell[data-deck="crimson-dragon"] .card {
+  background: linear-gradient(165deg, #2b090e 0%, #120306 100%);
+  border: 1.5px solid #ef4444; border-bottom: 3px solid #7f1d1d;
+  box-shadow: 0 8px 18px rgba(0,0,0,0.62), 0 0 12px rgba(239, 68, 68, 0.26);
+}
+.app-shell[data-deck="crimson-dragon"] .card.black { color: #fde68a; }
+.app-shell[data-deck="crimson-dragon"] .card.red { color: #fb7185; }
+.app-shell[data-deck="crimson-dragon"] .card.two-card { background: linear-gradient(165deg, #450a0a 0%, #1f0404 100%); border-color: #f59e0b; }
+.app-shell[data-deck="crimson-dragon"] .mini-back { background: linear-gradient(135deg, #991b1b, #450a0a); border-color: #f59e0b; }
+
+/* Giok Kaisar */
+.app-shell[data-deck="jade-imperial"] .card {
+  background: linear-gradient(160deg, #ecfdf5 0%, #a7f3d0 55%, #6ee7b7 100%);
+  border: 1.5px solid #d4af37; border-bottom: 3px solid #047857;
+}
+.app-shell[data-deck="jade-imperial"] .card.black { color: #064e3b; }
+.app-shell[data-deck="jade-imperial"] .card.red { color: #be123c; }
+.app-shell[data-deck="jade-imperial"] .mini-back { background: linear-gradient(135deg, #047857, #022c22); border-color: #f5c857; }
+
+/* Galaksi Kosmik */
+.app-shell[data-deck="cosmic-galaxy"] .card {
+  background: linear-gradient(160deg, #1e1b4b 0%, #0d0724 100%);
+  border: 1.5px solid #a78bfa; border-bottom: 3px solid #4c1d95;
+  box-shadow: 0 8px 18px rgba(0,0,0,0.65), 0 0 14px rgba(167, 139, 250, 0.3);
+}
+.app-shell[data-deck="cosmic-galaxy"] .card.black { color: #e0e7ff; }
+.app-shell[data-deck="cosmic-galaxy"] .card.red { color: #f472b6; }
+.app-shell[data-deck="cosmic-galaxy"] .card.two-card { background: linear-gradient(160deg, #312e81 0%, #170b3b 100%); border-color: #38bdf8; }
+.app-shell[data-deck="cosmic-galaxy"] .mini-back { background: linear-gradient(135deg, #4c1d95, #1e1b4b); border-color: #c4b5fd; }
+
+/* Hologram Prismatik (Animated Iridescent Foil!) */
+@keyframes prismShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.app-shell[data-deck="holo-prism"] .card {
+  background: linear-gradient(135deg, #fce7f3, #dbeafe, #fef9c3, #d1fae5, #ede9fe);
+  background-size: 260% 260%;
+  animation: prismShift 5s ease infinite;
+  border: 1.5px solid #f472b6; border-bottom: 3px solid #8b5cf6;
+  box-shadow: 0 8px 20px rgba(139, 92, 246, 0.38), inset 0 1px 0 rgba(255,255,255,0.85);
+}
+.app-shell[data-deck="holo-prism"] .card.black { color: #1e1b4b; }
+.app-shell[data-deck="holo-prism"] .card.red { color: #db2777; }
+.app-shell[data-deck="holo-prism"] .mini-back {
+  background: linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4);
+  border-color: #fef08a;
+}
+
+/* =========================================================
+ * THICKER VISUAL EFFECTS AURAS (All 8 Effects)
+ * ========================================================= */
+.app-shell[data-fx="gold-aura"] .played-zone {
+  box-shadow: inset 0 0 64px rgba(245, 200, 87, 0.34), 0 0 42px rgba(245, 200, 87, 0.3);
+  border: 2px solid rgba(253, 224, 71, 0.78);
+}
+.app-shell[data-fx="gold-aura"] .table-ring {
+  box-shadow: inset 0 0 110px rgba(245, 200, 87, 0.2), 0 0 45px rgba(245, 200, 87, 0.25), 0 0 0 12px rgba(42, 28, 8, 0.65);
+}
+
+.app-shell[data-fx="lightning"] .played-zone {
+  box-shadow: inset 0 0 68px rgba(34, 211, 238, 0.36), 0 0 44px rgba(34, 211, 238, 0.38);
+  border: 2px solid rgba(34, 211, 238, 0.85);
+}
+.app-shell[data-fx="lightning"] .table-ring {
+  border-color: rgba(34, 211, 238, 0.72);
+  box-shadow: inset 0 0 110px rgba(34, 211, 238, 0.22), 0 0 48px rgba(34, 211, 238, 0.32), 0 0 0 12px rgba(6, 26, 40, 0.65);
+}
+
+.app-shell[data-fx="sakura-storm"] .played-zone {
+  box-shadow: inset 0 0 64px rgba(244, 114, 182, 0.34), 0 0 42px rgba(244, 114, 182, 0.32);
+  border: 2px solid rgba(249, 168, 212, 0.82);
+}
+.app-shell[data-fx="sakura-storm"] .hand-container .card.selected {
+  border-color: #f472b6;
+  box-shadow: 0 18px 34px rgba(244, 114, 182, 0.55), 0 0 0 4px rgba(249, 168, 212, 0.72);
+}
+
+.app-shell[data-fx="dragon-fire"] .played-zone {
+  box-shadow: inset 0 0 72px rgba(249, 115, 22, 0.42), 0 0 48px rgba(239, 68, 68, 0.42);
+  border: 2px solid rgba(251, 146, 60, 0.88);
+}
+.app-shell[data-fx="dragon-fire"] .table-ring {
+  border-color: rgba(249, 115, 22, 0.75);
+  box-shadow: inset 0 0 110px rgba(239, 68, 68, 0.26), 0 0 50px rgba(249, 115, 22, 0.34), 0 0 0 12px rgba(38, 12, 6, 0.72);
+}
+
+.app-shell[data-fx="ice-blizzard"] .played-zone {
+  box-shadow: inset 0 0 68px rgba(125, 211, 252, 0.38), 0 0 44px rgba(56, 189, 248, 0.36);
+  border: 2px solid rgba(186, 230, 253, 0.88);
+}
+.app-shell[data-fx="ice-blizzard"] .hand-container .card.selected {
+  border-color: #7dd3fc;
+  box-shadow: 0 18px 34px rgba(56, 189, 248, 0.55), 0 0 0 4px rgba(186, 230, 253, 0.75);
+}
+
+.app-shell[data-fx="rainbow-holo"] .played-zone {
+  box-shadow: inset 0 0 70px rgba(168, 85, 247, 0.36), 0 0 48px rgba(236, 72, 153, 0.36);
+  border: 2px solid rgba(244, 114, 182, 0.85);
+}
+
+.app-shell[data-fx="galaxy-nova"] .played-zone {
+  box-shadow: inset 0 0 74px rgba(139, 92, 246, 0.44), 0 0 52px rgba(34, 211, 238, 0.38);
+  border: 2px solid rgba(196, 181, 253, 0.88);
+}
+.app-shell[data-fx="galaxy-nova"] .table-ring {
+  border-color: rgba(167, 139, 250, 0.78);
+  box-shadow: inset 0 0 120px rgba(139, 92, 246, 0.28), 0 0 54px rgba(167, 139, 250, 0.36), 0 0 0 12px rgba(16, 6, 36, 0.74);
+}
+.app-shell[data-fx="galaxy-nova"] .hand-container .card.selected {
+  border-color: #c4b5fd;
+  box-shadow: 0 18px 36px rgba(139, 92, 246, 0.62), 0 0 0 4px rgba(34, 211, 238, 0.7);
+}
+
+
 

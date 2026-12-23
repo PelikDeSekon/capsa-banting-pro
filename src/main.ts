@@ -129,64 +129,99 @@ function showToast(msg: string) {
   el._t = window.setTimeout(() => el.classList.remove('show'), 2200);
 }
 
-// 60fps Canvas Particle Burst (Confetti on Win/Shop & Fire Sparks on BOM)
+// 60fps THICK Canvas FX Engine (Shockwaves, Lightning Bolts, Glowing Particles, Screen Flash & Ambient Stream)
+type ParticleMode = 'confetti' | 'fire' | 'gold' | 'lightning' | 'rainbow' | 'sakura' | 'ice' | 'galaxy';
+
 interface Particle {
   x: number; y: number; vx: number; vy: number;
   size: number; color: string; rot: number; vrot: number;
-  life: number; maxLife: number; shape: 'rect' | 'circle';
+  life: number; maxLife: number; shape: 'rect' | 'circle' | 'diamond' | 'petal';
+  gravity: number; glow: boolean;
 }
+interface Shockwave {
+  x: number; y: number; r: number; maxR: number; color: string; lineW: number; life: number; maxLife: number;
+}
+interface LightningBolt {
+  points: Array<{ x: number; y: number }>; color: string; life: number; maxLife: number;
+}
+
 const fxParticles: Particle[] = [];
+const fxWaves: Shockwave[] = [];
+const fxBolts: LightningBolt[] = [];
 let fxAnimId: number | null = null;
 
-function spawnParticles(mode: 'confetti' | 'fire' | 'gold' | 'lightning' | 'rainbow', customCount?: number) {
+function triggerScreenFlash(rgbaColor: string) {
+  const el = $('fxFlashOverlay') as (HTMLElement & { _t?: number }) | null;
+  if (!el) return;
+  el.style.background = `radial-gradient(ellipse 70% 65% at 50% 50%, transparent 32%, ${rgbaColor} 100%)`;
+  el.classList.add('flash');
+  if (el._t) clearTimeout(el._t);
+  el._t = window.setTimeout(() => el.classList.remove('flash'), 110);
+}
+
+function ensureFxLoop() {
+  if (fxAnimId !== null) return;
   const canvas = $<HTMLCanvasElement>('fxCanvas');
   if (!canvas) return;
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-  const cx = canvas.width / 2;
-  const cy = mode === 'confetti' ? canvas.height * 0.35 : canvas.height * 0.48;
-
-  const palette: Record<typeof mode, string[]> = {
-    fire: ['#f59e0b', '#ef4444', '#fde047', '#fb923c', '#ffffff'],
-    gold: ['#fde047', '#f5c857', '#eab308', '#fef08a', '#ffffff'],
-    lightning: ['#22d3ee', '#38bdf8', '#e0f2fe', '#818cf8', '#ffffff'],
-    rainbow: ['#f472b6', '#a78bfa', '#22d3ee', '#34d399', '#facc15', '#fb7185'],
-    confetti: ['#f5c857', '#34d399', '#38bdf8', '#f43f5e', '#a78bfa', '#fef08a']
-  };
-  const colors = palette[mode];
-  const count = customCount ?? (mode === 'confetti' ? 85 : 50);
-
-  for (let i = 0; i < count; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const speed = mode === 'lightning' ? 6 + Math.random() * 13 : 3.5 + Math.random() * 9.5;
-    fxParticles.push({
-      x: cx + (Math.random() - 0.5) * 50,
-      y: cy + (Math.random() - 0.5) * 30,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - (mode === 'confetti' ? 4 : 2),
-      size: mode === 'confetti' || mode === 'rainbow' ? 5 + Math.random() * 6 : 3 + Math.random() * 4.5,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      rot: Math.random() * Math.PI * 2,
-      vrot: (Math.random() - 0.5) * 0.28,
-      life: 0,
-      maxLife: mode === 'confetti' ? 75 + Math.random() * 45 : 34 + Math.random() * 24,
-      shape: mode === 'fire' || mode === 'gold' || mode === 'lightning' ? 'circle' : 'rect'
-    });
-  }
-
-  if (fxAnimId !== null) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
   const tick = () => {
+    if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 1. Shockwave rings
+    for (let i = fxWaves.length - 1; i >= 0; i--) {
+      const w = fxWaves[i];
+      w.life++;
+      const t = w.life / w.maxLife;
+      w.r = w.maxR * (1 - Math.pow(1 - t, 3));
+      const alpha = Math.max(0, 1 - t);
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.9;
+      ctx.strokeStyle = w.color;
+      ctx.lineWidth = Math.max(1.5, w.lineW * (1 - t * 0.8));
+      ctx.shadowColor = w.color;
+      ctx.shadowBlur = 22;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      if (w.life >= w.maxLife) fxWaves.splice(i, 1);
+    }
+
+    // 2. Procedural Lightning Bolts
+    for (let i = fxBolts.length - 1; i >= 0; i--) {
+      const b = fxBolts[i];
+      b.life++;
+      const alpha = Math.max(0, 1 - b.life / b.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = 24;
+      ctx.beginPath();
+      b.points.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.restore();
+      if (b.life >= b.maxLife) fxBolts.splice(i, 1);
+    }
+
+    // 3. Glowing Heavy Particles
     for (let i = fxParticles.length - 1; i >= 0; i--) {
       const p = fxParticles[i];
       p.life++;
       p.x += p.vx;
       p.y += p.vy;
-      p.vy += 0.22;
-      p.vx *= 0.985;
+      p.vy += p.gravity;
+      p.vx *= 0.986;
       p.rot += p.vrot;
       const alpha = Math.max(0, 1 - p.life / p.maxLife);
       ctx.save();
@@ -194,17 +229,34 @@ function spawnParticles(mode: 'confetti' | 'fire' | 'gold' | 'lightning' | 'rain
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
       ctx.fillStyle = p.color;
+      if (p.glow) {
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 14;
+      }
       if (p.shape === 'circle') {
         ctx.beginPath();
-        ctx.arc(0, 0, p.size * 0.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.shape === 'diamond') {
+        ctx.beginPath();
+        ctx.moveTo(0, -p.size * 0.8);
+        ctx.lineTo(p.size * 0.55, 0);
+        ctx.lineTo(0, p.size * 0.8);
+        ctx.lineTo(-p.size * 0.55, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else if (p.shape === 'petal') {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size * 0.75, p.size * 0.42, 0, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        ctx.fillRect(-p.size / 2, -p.size * 0.3, p.size, p.size * 0.6);
+        ctx.fillRect(-p.size / 2, -p.size * 0.34, p.size, p.size * 0.68);
       }
       ctx.restore();
       if (p.life >= p.maxLife) fxParticles.splice(i, 1);
     }
-    if (fxParticles.length > 0) {
+
+    if (fxParticles.length > 0 || fxWaves.length > 0 || fxBolts.length > 0) {
       fxAnimId = requestAnimationFrame(tick);
     } else {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -213,6 +265,142 @@ function spawnParticles(mode: 'confetti' | 'fire' | 'gold' | 'lightning' | 'rain
   };
   fxAnimId = requestAnimationFrame(tick);
 }
+
+function spawnParticles(mode: ParticleMode, customCount?: number, heavy = false) {
+  const canvas = $<HTMLCanvasElement>('fxCanvas');
+  if (!canvas) return;
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const cx = canvas.width / 2;
+  const cy = mode === 'confetti' ? canvas.height * 0.36 : canvas.height * 0.48;
+
+  const palette: Record<ParticleMode, string[]> = {
+    fire: ['#f97316', '#ef4444', '#fde047', '#fb923c', '#ffffff'],
+    gold: ['#fde047', '#f5c857', '#eab308', '#fef08a', '#ffffff'],
+    lightning: ['#22d3ee', '#38bdf8', '#e0f2fe', '#818cf8', '#ffffff'],
+    sakura: ['#f9a8d4', '#f472b6', '#fbcfe8', '#fda4af', '#ffffff'],
+    ice: ['#7dd3fc', '#bae6fd', '#38bdf8', '#e0f2fe', '#ffffff'],
+    galaxy: ['#a78bfa', '#c084fc', '#22d3ee', '#f472b6', '#ffffff'],
+    rainbow: ['#f472b6', '#a78bfa', '#22d3ee', '#34d399', '#facc15', '#fb7185'],
+    confetti: ['#f5c857', '#34d399', '#38bdf8', '#f43f5e', '#a78bfa', '#fef08a']
+  };
+  const flashColors: Record<ParticleMode, string> = {
+    fire: 'rgba(249, 115, 22, 0.38)',
+    gold: 'rgba(245, 200, 87, 0.35)',
+    lightning: 'rgba(34, 211, 238, 0.4)',
+    sakura: 'rgba(244, 114, 182, 0.32)',
+    ice: 'rgba(125, 211, 252, 0.35)',
+    galaxy: 'rgba(139, 92, 246, 0.42)',
+    rainbow: 'rgba(236, 72, 153, 0.35)',
+    confetti: 'rgba(245, 200, 87, 0.28)'
+  };
+
+  const colors = palette[mode];
+  const count = customCount ?? (heavy ? 120 : 62);
+  const shape: Particle['shape'] =
+    mode === 'sakura' ? 'petal'
+    : mode === 'ice' || mode === 'galaxy' ? 'diamond'
+    : mode === 'confetti' || mode === 'rainbow' ? 'rect'
+    : 'circle';
+
+  // Expanding thick shockwave rings
+  fxWaves.push({
+    x: cx, y: cy, r: 16, maxR: heavy ? 380 : 240,
+    color: colors[0], lineW: heavy ? 12 : 7, life: 0, maxLife: heavy ? 30 : 22
+  });
+  if (heavy) {
+    fxWaves.push({
+      x: cx, y: cy, r: 6, maxR: 260,
+      color: colors[2] || '#ffffff', lineW: 8, life: 0, maxLife: 24
+    });
+  }
+
+  // Screen-edge flash
+  triggerScreenFlash(flashColors[mode]);
+
+  // Procedural Lightning Bolts for lightning & galaxy!
+  if (mode === 'lightning' || (mode === 'galaxy' && heavy)) {
+    const boltCount = heavy ? 4 : 2;
+    for (let b = 0; b < boltCount; b++) {
+      const pts: Array<{ x: number; y: number }> = [];
+      let bx = cx + (Math.random() - 0.5) * 180;
+      let by = 0;
+      const targetX = cx + (Math.random() - 0.5) * 260;
+      const targetY = cy + 60;
+      const steps = 10;
+      for (let s = 0; s <= steps; s++) {
+        const frac = s / steps;
+        pts.push({
+          x: bx + (targetX - bx) * frac + (s > 0 && s < steps ? (Math.random() - 0.5) * 75 : 0),
+          y: by + (targetY - by) * frac
+        });
+      }
+      fxBolts.push({ points: pts, color: mode === 'lightning' ? '#22d3ee' : '#c084fc', life: 0, maxLife: 16 });
+    }
+  }
+
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = (heavy ? 5.5 : 4) + Math.random() * (heavy ? 14 : 10);
+    fxParticles.push({
+      x: cx + (Math.random() - 0.5) * 70,
+      y: cy + (Math.random() - 0.5) * 40,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - (mode === 'confetti' ? 5 : 2.5),
+      size: (heavy ? 6.5 : 5) + Math.random() * (heavy ? 8 : 6),
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.3,
+      life: 0,
+      maxLife: (heavy ? 54 : 40) + Math.random() * 34,
+      shape,
+      gravity: mode === 'sakura' ? 0.08 : mode === 'galaxy' ? 0.04 : 0.22,
+      glow: mode !== 'confetti'
+    });
+  }
+
+  ensureFxLoop();
+}
+
+// Continuous subtle ambient particle stream for equipped premium effects
+window.setInterval(() => {
+  if (document.hidden) return;
+  const fx = accountManager.getUser().progress.activeEffect || 'classic';
+  if (fx === 'classic' || fxParticles.length > 140) return;
+
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const cfg: Record<string, { colors: string[]; shape: Particle['shape']; vy: number; fromBottom?: boolean }> = {
+    'gold-aura': { colors: ['#fde047', '#f5c857', '#fef08a'], shape: 'circle', vy: -0.9, fromBottom: true },
+    'lightning': { colors: ['#22d3ee', '#38bdf8', '#e0f2fe'], shape: 'diamond', vy: -1.1, fromBottom: true },
+    'sakura-storm': { colors: ['#f9a8d4', '#f472b6', '#fbcfe8'], shape: 'petal', vy: 1.35 },
+    'dragon-fire': { colors: ['#f97316', '#ef4444', '#fde047'], shape: 'circle', vy: -1.7, fromBottom: true },
+    'ice-blizzard': { colors: ['#bae6fd', '#7dd3fc', '#ffffff'], shape: 'diamond', vy: 1.4 },
+    'rainbow-holo': { colors: ['#f472b6', '#a78bfa', '#22d3ee', '#facc15'], shape: 'diamond', vy: -0.8, fromBottom: true },
+    'galaxy-nova': { colors: ['#c084fc', '#22d3ee', '#ffffff', '#f472b6'], shape: 'diamond', vy: -0.6, fromBottom: true }
+  };
+  const c = cfg[fx];
+  if (!c) return;
+
+  for (let k = 0; k < 2; k++) {
+    fxParticles.push({
+      x: Math.random() * w,
+      y: c.fromBottom ? h + 10 : -10,
+      vx: (Math.random() - 0.5) * 1.4,
+      vy: c.vy * (0.7 + Math.random() * 0.7),
+      size: 4.5 + Math.random() * 5,
+      color: c.colors[Math.floor(Math.random() * c.colors.length)],
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.08,
+      life: 0,
+      maxLife: 130 + Math.random() * 70,
+      shape: c.shape,
+      gravity: 0,
+      glow: true
+    });
+  }
+  ensureFxLoop();
+}, 240);
 
 // Drag-sweep selection state for smooth multi-card picking
 let sweepActive = false;
@@ -681,22 +869,30 @@ function applySnapshot(snap: StateSnapshot) {
   if (snap.fx && snap.fx.seq > lastFxSeq) {
     lastFxSeq = snap.fx.seq;
     const activeFx = accountManager.getUser().progress.activeEffect || 'classic';
+    const fxModeMap: Record<string, ParticleMode> = {
+      'gold-aura': 'gold',
+      'lightning': 'lightning',
+      'sakura-storm': 'sakura',
+      'dragon-fire': 'fire',
+      'ice-blizzard': 'ice',
+      'rainbow-holo': 'rainbow',
+      'galaxy-nova': 'galaxy'
+    };
+    const mappedMode = fxModeMap[activeFx];
+
     if (snap.fx.sound === 'play') {
       AudioFX.playCard();
-      if (activeFx === 'gold-aura') spawnParticles('gold', 24);
-      else if (activeFx === 'lightning') spawnParticles('lightning', 26);
-      else if (activeFx === 'dragon-fire') spawnParticles('fire', 26);
-      else if (activeFx === 'rainbow-holo') spawnParticles('rainbow', 28);
+      if (mappedMode) spawnParticles(mappedMode, 52, false);
     } else if (snap.fx.sound === 'pass') AudioFX.pass();
     else if (snap.fx.sound === 'slam') {
       AudioFX.slam();
-      spawnParticles(activeFx === 'lightning' ? 'lightning' : activeFx === 'rainbow-holo' ? 'rainbow' : 'fire', 65);
+      spawnParticles(mappedMode || 'fire', 120, true);
     } else if (snap.fx.sound === 'emote') AudioFX.emote();
     else if (snap.fx.sound === 'join') AudioFX.join();
     else if (snap.fx.sound === 'win') {
       if (snap.roundResult && snap.roundResult.winnerSeat === snap.mySeat) {
         AudioFX.win();
-        spawnParticles('confetti');
+        spawnParticles(mappedMode || 'confetti', 135, true);
       } else {
         AudioFX.lose();
       }
@@ -1735,7 +1931,7 @@ function syncAccountUI() {
     $<HTMLInputElement>('inputNickname').value = user.username;
   } else if (user.isAdmin) {
     $('lasName').textContent = `👑 Admin VIP • Semua Tampilan & Efek Terbuka!`;
-    $('lasMeta').textContent = `🪙 Unlimited • 6 Meja + 6 Kartu + 5 Efek Visual Aktif`;
+    $('lasMeta').textContent = `🪙 Unlimited • ${TABLE_THEMES.length} Meja + ${CARD_DECKS.length} Kartu + ${VISUAL_EFFECTS.length} Efek Visual`;
     $('btnLobbyAuth').textContent = '👑 Profil Admin';
     $('guestProfileBox').style.display = 'none';
   } else {
@@ -1885,11 +2081,16 @@ $('btnImportSave').addEventListener('click', () => {
 
 // Cosmetic Shop
 function triggerFxPreview(effectId: string) {
-  if (effectId === 'gold-aura') spawnParticles('gold', 50);
-  else if (effectId === 'lightning') spawnParticles('lightning', 55);
-  else if (effectId === 'dragon-fire') spawnParticles('fire', 55);
-  else if (effectId === 'rainbow-holo') spawnParticles('rainbow', 65);
-  else spawnParticles('confetti', 45);
+  const map: Record<string, ParticleMode> = {
+    'gold-aura': 'gold',
+    'lightning': 'lightning',
+    'sakura-storm': 'sakura',
+    'dragon-fire': 'fire',
+    'ice-blizzard': 'ice',
+    'rainbow-holo': 'rainbow',
+    'galaxy-nova': 'galaxy'
+  };
+  spawnParticles(map[effectId] || 'confetti', 110, true);
 }
 
 $('btnTestFx').addEventListener('click', () => {

@@ -65,6 +65,38 @@ export const TABLE_THEMES: TableTheme[] = [
     desc: 'Hitam obsidian mewah berlapis ornamen emas 24K.',
     previewBg: 'radial-gradient(circle, #3d2f12, #0d0a04)',
     previewBorder: '#fbbf24'
+  },
+  {
+    id: 'jade-dragon',
+    name: 'Hutan Giok Naga',
+    price: 1600,
+    desc: 'Hijau giok mistis berkilau zamrud terang dengan bingkai perunggu.',
+    previewBg: 'radial-gradient(circle, #0d7a5f, #04241c)',
+    previewBorder: '#34d399'
+  },
+  {
+    id: 'arctic-ice',
+    name: 'Es Arktik Kristal',
+    price: 2000,
+    desc: 'Biru glasial dingin dengan bingkai es bercahaya tajam.',
+    previewBg: 'radial-gradient(circle, #0e608a, #061c2e)',
+    previewBorder: '#7dd3fc'
+  },
+  {
+    id: 'galaxy-nebula',
+    name: 'Galaksi Nebula',
+    price: 2400,
+    desc: 'Ruang angkasa indigo-violet dengan cincin kosmik berkilau.',
+    previewBg: 'radial-gradient(circle, #3b1d78, #090418)',
+    previewBorder: '#a78bfa'
+  },
+  {
+    id: 'volcanic-lava',
+    name: 'Lava Vulkanik',
+    price: 2600,
+    desc: 'Batu basal gelap membara dengan pendar magma merah-oranye.',
+    previewBg: 'radial-gradient(circle, #7c2d12, #180604)',
+    previewBorder: '#fb923c'
   }
 ];
 
@@ -106,6 +138,15 @@ export const CARD_DECKS: CardDeckTheme[] = [
     previewBackBg: 'linear-gradient(135deg, #701a75, #0e7490)'
   },
   {
+    id: 'crimson-dragon',
+    name: 'Naga Merah',
+    price: 1400,
+    desc: 'Kartu hitam-merah garang berbingkai bara api & emas.',
+    previewCardBg: 'linear-gradient(165deg, #2b090e, #120306)',
+    previewCardColor: '#fca5a5',
+    previewBackBg: 'linear-gradient(135deg, #991b1b, #450a0a)'
+  },
+  {
     id: 'sultan-foil',
     name: 'Emas Sultan 24K',
     price: 1500,
@@ -122,6 +163,33 @@ export const CARD_DECKS: CardDeckTheme[] = [
     previewCardBg: 'linear-gradient(160deg, #f0f9ff, #bae6fd)',
     previewCardColor: '#0c4a6e',
     previewBackBg: 'linear-gradient(135deg, #0369a1, #1e3a8a)'
+  },
+  {
+    id: 'jade-imperial',
+    name: 'Giok Kaisar',
+    price: 1700,
+    desc: 'Permukaan giok hijau lembut dengan bingkai emas kekaisaran.',
+    previewCardBg: 'linear-gradient(160deg, #ecfdf5, #6ee7b7)',
+    previewCardColor: '#064e3b',
+    previewBackBg: 'linear-gradient(135deg, #047857, #022c22)'
+  },
+  {
+    id: 'cosmic-galaxy',
+    name: 'Galaksi Kosmik',
+    price: 1900,
+    desc: 'Kartu indigo kosmik bertabur pendar bintang perak-ungu.',
+    previewCardBg: 'linear-gradient(160deg, #1e1b4b, #09051f)',
+    previewCardColor: '#c4b5fd',
+    previewBackBg: 'linear-gradient(135deg, #4c1d95, #1e1b4b)'
+  },
+  {
+    id: 'holo-prism',
+    name: 'Hologram Prismatik',
+    price: 2800,
+    desc: 'Kartu metalik iridescent berkilau pelangi animasi penuh!',
+    previewCardBg: 'linear-gradient(135deg, #fce7f3, #dbeafe, #fef9c3)',
+    previewCardColor: '#1e1b4b',
+    previewBackBg: 'linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4)'
   }
 ];
 
@@ -147,7 +215,7 @@ export const VISUAL_EFFECTS: VisualEffectTheme[] = [
     id: 'gold-aura',
     name: 'Hujan Emas Sultan',
     price: 1100,
-    desc: 'Kilau emas mewah di meja + hujan partikel emas setiap banting kartu!',
+    desc: 'Debu emas melayang konstan + gelombang kejut & hujan koin emas tebal!',
     previewBg: 'linear-gradient(135deg, #78350f, #eab308)',
     previewIcon: '🪙'
   },
@@ -155,25 +223,49 @@ export const VISUAL_EFFECTS: VisualEffectTheme[] = [
     id: 'lightning',
     name: 'Petir Siber',
     price: 1500,
-    desc: 'Kilatan petir cyan menyala & percikan listrik setiap banting kombo!',
+    desc: 'Sambaran kilat petir asli di layar + ledakan listrik cyan menyala!',
     previewBg: 'linear-gradient(135deg, #0c4a6e, #22d3ee)',
     previewIcon: '⚡'
+  },
+  {
+    id: 'sakura-storm',
+    name: 'Badai Sakura',
+    price: 1700,
+    desc: 'Kelopak sakura melayang lembut + pusaran kelopak pink tebal tiap banting!',
+    previewBg: 'linear-gradient(135deg, #831843, #f472b6)',
+    previewIcon: '🌸'
   },
   {
     id: 'dragon-fire',
     name: 'Api Naga Nusantara',
     price: 1900,
-    desc: 'Aura bara api menyala di giliran Anda + semburan api tiap banting!',
+    desc: 'Bara api naik terus dari bawah meja + ledakan gelombang api naga!',
     previewBg: 'linear-gradient(135deg, #7f1d1d, #f97316)',
     previewIcon: '🔥'
+  },
+  {
+    id: 'ice-blizzard',
+    name: 'Badai Es Arktik',
+    price: 2100,
+    desc: 'Salju kristal turun di meja + ledakan serpihan es & kilat biru dingin!',
+    previewBg: 'linear-gradient(135deg, #0369a1, #7dd3fc)',
+    previewIcon: '❄️'
   },
   {
     id: 'rainbow-holo',
     name: 'Pelangi Hologram',
     price: 2500,
-    desc: 'Bingkai kartu prismatik pelangi & ledakan bintang warna-warni!',
+    desc: 'Aura prismatik pelangi berputar + ledakan bintang warna-warni tebal!',
     previewBg: 'linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4)',
     previewIcon: '🌈'
+  },
+  {
+    id: 'galaxy-nova',
+    name: 'Supernova Galaksi',
+    price: 2800,
+    desc: 'Bintang kosmik melayang + gelombang kejut supernova ungu-cyan masif!',
+    previewBg: 'linear-gradient(135deg, #312e81, #a855f7, #22d3ee)',
+    previewIcon: '🌌'
   }
 ];
 
