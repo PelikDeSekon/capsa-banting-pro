@@ -227,6 +227,20 @@ class SoundEngine {
         this.tone(620, 0.16, 'triangle', 0.14, 140, 0.04);
         break;
 
+      case 'katana-slash':
+        // Razor steel sword swipe + metallic ring
+        this.noiseBurst(0.08, 0.3, 'highpass', 4200, 1200, 3.2);
+        this.tone(2200, 0.14, 'sawtooth', 0.12, 820);
+        this.tone(3100, 0.12, 'sine', 0.09, 2900, 0.015);
+        break;
+
+      case 'diamond-burst':
+        // Brilliant diamond sparkle ping
+        this.tone(2793.8, 0.16, 'sine', 0.14, 2810);
+        this.tone(4186.0, 0.14, 'triangle', 0.11, 4200, 0.02);
+        this.tone(3520.0, 0.12, 'sine', 0.08, undefined, 0.04);
+        break;
+
       default:
         // Classic crisp card whip + woody mahogany knock
         this.noiseBurst(0.065, 0.22, 'bandpass', 2400, 900, 1.4);
@@ -283,6 +297,19 @@ class SoundEngine {
         [330, 495, 740].forEach((n, i) => this.tone(n, 0.32, 'triangle', 0.1, n * 1.06, 0.07 + i * 0.02));
         break;
 
+      case 'katana-slash':
+        this.noiseBurst(0.14, 0.44, 'bandpass', 5200, 900, 3.0);
+        this.tone(2800, 0.16, 'sawtooth', 0.16, 480);
+        this.tone(150, 0.28, 'sine', 0.38, 38, 0.02);
+        break;
+
+      case 'diamond-burst':
+        this.tone(165, 0.26, 'sine', 0.32, 46);
+        [2093, 2637, 3136, 4186, 5274].forEach((n, i) =>
+          this.tone(n, 0.26, 'sine', 0.11, n * 1.01, i * 0.026)
+        );
+        break;
+
       default:
         this.noiseBurst(0.11, 0.36, 'bandpass', 1800, 420, 1.1);
         this.tone(170, 0.24, 'triangle', 0.36, 42);
@@ -293,7 +320,7 @@ class SoundEngine {
   }
 
   /**
-   * FEROCIOUS BANTING / BOM / 2♠ / PREVIEW SLAM — 8 COMPLETELY UNIQUE ULTIMATE SOUNDS!
+   * FEROCIOUS BANTING / BOM / 2♠ / PREVIEW SLAM — 10 COMPLETELY UNIQUE ULTIMATE SOUNDS!
    */
   slam(fxMode = 'classic') {
     const c = this.ensure();
@@ -304,28 +331,23 @@ class SoundEngine {
         // IMPERIAL GOLDEN GONG + MASSIVE TREASURE CASCADE!
         this.tone(150, 0.52, 'sine', 0.56, 36);
         this.tone(110, 0.72, 'triangle', 0.36, 98);
-        // Metallic gong overtones
         [278, 412, 622, 880].forEach(f => this.tone(f, 0.62, 'sine', 0.12, f * 0.96));
         this.noiseBurst(0.16, 0.36, 'bandpass', 2200, 700, 1.4);
-        // 6-coin rapid cascade
         [1318, 1568, 1975, 2349, 2637, 3136].forEach((n, i) =>
           this.tone(n, 0.24, 'triangle', 0.13, n * 1.02, 0.05 + i * 0.042)
         );
         break;
 
       case 'lightning':
-        // VIOLENT THUNDERCLAP + ELECTRIC ARC DISCHARGE!
         this.tone(3600, 0.11, 'sawtooth', 0.28, 220);
         this.tone(2400, 0.1, 'square', 0.18, 180, 0.05);
         this.noiseBurst(0.14, 0.58, 'highpass', 4800, 900, 1.2);
-        // Rolling thunder boom
         this.tone(160, 0.55, 'sine', 0.58, 24, 0.03);
         this.noiseBurst(0.65, 0.52, 'lowpass', 620, 75, 1.8, 0.04);
         this.distortedGrowl([55, 82.4], 0.36, 0.24, 2400, 180, 0.03);
         break;
 
       case 'sakura-storm':
-        // WAR TAIKO DRUM + GALE WIND + BLOSSOM CHIME STORM!
         this.tone(165, 0.44, 'triangle', 0.6, 34);
         this.tone(95, 0.5, 'sine', 0.5, 28);
         this.noiseBurst(0.12, 0.42, 'bandpass', 1500, 380, 1.1);
@@ -336,7 +358,6 @@ class SoundEngine {
         break;
 
       case 'dragon-fire':
-        // FEROCIOUS DRAGON ROAR & MAGMA DETONATION!
         this.tone(185, 0.54, 'sine', 0.64, 24);
         this.distortedGrowl([52, 78, 104, 156], 0.56, 0.36, 3600, 120);
         this.noiseBurst(0.16, 0.52, 'highpass', 1800, 450, 0.9);
@@ -344,7 +365,6 @@ class SoundEngine {
         break;
 
       case 'ice-blizzard':
-        // ARCTIC GLACIER CRACK & CRYSTAL SHATTER!
         this.tone(175, 0.46, 'sine', 0.52, 30);
         this.noiseBurst(0.24, 0.48, 'highpass', 5800, 2000, 1.5);
         this.noiseBurst(0.45, 0.28, 'bandpass', 3200, 800, 3.0, 0.04);
@@ -353,8 +373,18 @@ class SoundEngine {
         );
         break;
 
+      case 'katana-slash':
+        // DOUBLE SAMURAI KATANA SLASH + STEEL RESONANCE + SUB DROP!
+        this.noiseBurst(0.12, 0.55, 'highpass', 5400, 900, 2.6);
+        this.tone(3400, 0.12, 'sawtooth', 0.24, 420);
+        this.noiseBurst(0.12, 0.48, 'highpass', 4800, 750, 2.8, 0.08);
+        this.tone(2900, 0.14, 'sawtooth', 0.2, 340, 0.08);
+        // Steel blade ring + heavy drop
+        this.tone(185, 0.48, 'sine', 0.58, 28, 0.04);
+        [1760, 2637, 3520].forEach((n, i) => this.tone(n, 0.44, 'sine', 0.09, n * 0.98, 0.09 + i * 0.02));
+        break;
+
       case 'rainbow-holo':
-        // HYPER PRISM LASER CANNON + ELECTRO BASS DROP!
         this.tone(190, 0.46, 'sine', 0.56, 30);
         this.tone(1800, 0.14, 'sawtooth', 0.2, 240);
         this.noiseBurst(0.14, 0.38, 'bandpass', 3200, 700, 1.8);
@@ -364,13 +394,21 @@ class SoundEngine {
         break;
 
       case 'galaxy-nova':
-        // SUPERNOVA IMPLOSION (Vacuum Suck -> Colossal Cosmic Sub-Drop)!
         this.tone(140, 0.09, 'sine', 0.24, 880);
         this.noiseBurst(0.09, 0.24, 'bandpass', 400, 2800, 2.5);
         this.tone(240, 0.62, 'sine', 0.68, 22, 0.085);
         this.distortedGrowl([48, 72, 144], 0.5, 0.28, 2400, 95, 0.085);
         [330, 495, 660, 990, 1320].forEach((n, i) =>
           this.tone(n, 0.48, 'sine', 0.09, n * 0.94, 0.1 + i * 0.03)
+        );
+        break;
+
+      case 'diamond-burst':
+        // RADIANT DIAMOND SHOCKWAVE + HARMONIC GEM CHORUS!
+        this.tone(180, 0.5, 'sine', 0.58, 30);
+        this.noiseBurst(0.16, 0.38, 'highpass', 5600, 2600, 2.2);
+        [1567.98, 2093, 2637, 3136, 3951, 4698, 5274].forEach((n, i) =>
+          this.tone(n, 0.42, 'sine', 0.11, n * 1.01, 0.015 + i * 0.032)
         );
         break;
 

@@ -26,7 +26,7 @@ import {
   getLevelFromXp,
   getRankTitle
 } from './services/account';
-import { STORY_CHAPTERS, StoryChapter } from './services/story';
+import { STORY_CHAPTERS, STORY_ZONES, StoryChapter } from './services/story';
 import {
   ClientMessage,
   FXEvent,
@@ -94,6 +94,7 @@ let shopTab: 'tables' | 'decks' | 'effects' = 'tables';
 let activeStoryChapter: StoryChapter | null = null;
 let pendingDialogueChapter: StoryChapter | null = null;
 let dialogueMode: 'intro' | 'win' | 'lose' = 'intro';
+let lastNewlyUnlockedLevel: number | null = null;
 
 // Authoritative Host state
 const hostState = {
@@ -129,8 +130,8 @@ function showToast(msg: string) {
   el._t = window.setTimeout(() => el.classList.remove('show'), 2200);
 }
 
-// 60fps ZERO-LAG Thick Canvas FX Engine (Layered Glow, Shockwaves, Lightning Bolts & Light Ambient Stream)
-type ParticleMode = 'confetti' | 'fire' | 'gold' | 'lightning' | 'rainbow' | 'sakura' | 'ice' | 'galaxy';
+// 60fps ZERO-LAG Thick Canvas FX Engine (Layered Glow, Shockwaves, Lightning Bolts, Katana Slashes & Light Ambient Stream)
+type ParticleMode = 'confetti' | 'fire' | 'gold' | 'lightning' | 'rainbow' | 'sakura' | 'ice' | 'galaxy' | 'katana' | 'diamond';
 
 interface Particle {
   x: number; y: number; vx: number; vy: number;
@@ -311,6 +312,8 @@ function spawnParticles(mode: ParticleMode, customCount?: number, heavy = false)
     sakura: ['#f9a8d4', '#f472b6', '#fbcfe8', '#fda4af', '#ffffff'],
     ice: ['#7dd3fc', '#bae6fd', '#38bdf8', '#e0f2fe', '#ffffff'],
     galaxy: ['#a78bfa', '#c084fc', '#22d3ee', '#f472b6', '#ffffff'],
+    katana: ['#ef4444', '#fde047', '#fca5a5', '#ffffff', '#f97316'],
+    diamond: ['#ffffff', '#e0f2fe', '#7dd3fc', '#38bdf8', '#c7d2fe'],
     rainbow: ['#f472b6', '#a78bfa', '#22d3ee', '#34d399', '#facc15', '#fb7185'],
     confetti: ['#f5c857', '#34d399', '#38bdf8', '#f43f5e', '#a78bfa', '#fef08a']
   };
@@ -321,6 +324,8 @@ function spawnParticles(mode: ParticleMode, customCount?: number, heavy = false)
     sakura: 'rgba(244, 114, 182, 0.26)',
     ice: 'rgba(125, 211, 252, 0.28)',
     galaxy: 'rgba(139, 92, 246, 0.34)',
+    katana: 'rgba(220, 38, 38, 0.36)',
+    diamond: 'rgba(186, 230, 253, 0.36)',
     rainbow: 'rgba(236, 72, 153, 0.28)',
     confetti: 'rgba(245, 200, 87, 0.24)'
   };
@@ -329,7 +334,7 @@ function spawnParticles(mode: ParticleMode, customCount?: number, heavy = false)
   const count = Math.min(customCount ?? (heavy ? 52 : 24), heavy ? 56 : 28);
   const shape: Particle['shape'] =
     mode === 'sakura' ? 'petal'
-    : mode === 'ice' || mode === 'galaxy' ? 'diamond'
+    : mode === 'ice' || mode === 'galaxy' || mode === 'diamond' ? 'diamond'
     : mode === 'confetti' || mode === 'rainbow' ? 'rect'
     : 'circle';
 
@@ -348,8 +353,27 @@ function spawnParticles(mode: ParticleMode, customCount?: number, heavy = false)
 
   triggerScreenFlash(flashColors[mode]);
 
-  // Procedural Lightning Bolts (capped at 3)
-  if (mode === 'lightning' || (mode === 'galaxy' && heavy)) {
+  // Procedural Lightning Bolts OR Diagonal Katana Slashes!
+  if (mode === 'katana') {
+    const slashCount = heavy ? 2 : 1;
+    for (let s = 0; s < slashCount; s++) {
+      if (fxBolts.length >= 3) fxBolts.shift();
+      const dir = s % 2 === 0 ? 1 : -1;
+      const spanX = heavy ? 260 : 185;
+      const spanY = heavy ? 145 : 105;
+      fxBolts.push({
+        points: [
+          { x: cx - spanX * dir, y: cy + spanY },
+          { x: cx - spanX * 0.2 * dir, y: cy + spanY * 0.12 - 22 },
+          { x: cx + spanX * 0.35 * dir, y: cy - spanY * 0.45 - 12 },
+          { x: cx + spanX * dir, y: cy - spanY }
+        ],
+        color: s === 0 ? '#ef4444' : '#fde047',
+        life: 0,
+        maxLife: 15
+      });
+    }
+  } else if (mode === 'lightning' || (mode === 'galaxy' && heavy)) {
     const boltCount = heavy ? 3 : 2;
     for (let b = 0; b < boltCount; b++) {
       if (fxBolts.length >= 3) fxBolts.shift();
@@ -388,7 +412,7 @@ function spawnParticles(mode: ParticleMode, customCount?: number, heavy = false)
       life: 0,
       maxLife: (heavy ? 44 : 32) + Math.random() * 24,
       shape,
-      gravity: mode === 'sakura' ? 0.08 : mode === 'galaxy' ? 0.04 : 0.22,
+      gravity: mode === 'sakura' ? 0.08 : mode === 'galaxy' || mode === 'diamond' ? 0.05 : 0.22,
       glow: mode !== 'confetti'
     });
   }
@@ -409,8 +433,10 @@ window.setInterval(() => {
     'sakura-storm': { colors: ['#f9a8d4', '#f472b6'], shape: 'petal', vy: 1.25 },
     'dragon-fire': { colors: ['#f97316', '#ef4444', '#fde047'], shape: 'circle', vy: -1.5, fromBottom: true },
     'ice-blizzard': { colors: ['#bae6fd', '#7dd3fc'], shape: 'diamond', vy: 1.3 },
+    'katana-slash': { colors: ['#ef4444', '#fde047'], shape: 'diamond', vy: -1.2, fromBottom: true },
     'rainbow-holo': { colors: ['#f472b6', '#a78bfa', '#22d3ee', '#facc15'], shape: 'diamond', vy: -0.8, fromBottom: true },
-    'galaxy-nova': { colors: ['#c084fc', '#22d3ee', '#f472b6'], shape: 'diamond', vy: -0.6, fromBottom: true }
+    'galaxy-nova': { colors: ['#c084fc', '#22d3ee', '#f472b6'], shape: 'diamond', vy: -0.6, fromBottom: true },
+    'diamond-burst': { colors: ['#ffffff', '#bae6fd', '#38bdf8'], shape: 'diamond', vy: -0.75, fromBottom: true }
   };
   const c = cfg[fx];
   if (!c) return;
@@ -906,8 +932,10 @@ function applySnapshot(snap: StateSnapshot) {
       'sakura-storm': 'sakura',
       'dragon-fire': 'fire',
       'ice-blizzard': 'ice',
+      'katana-slash': 'katana',
       'rainbow-holo': 'rainbow',
-      'galaxy-nova': 'galaxy'
+      'galaxy-nova': 'galaxy',
+      'diamond-burst': 'diamond'
     };
     const mappedMode = fxModeMap[activeFx];
 
@@ -964,15 +992,21 @@ function applySnapshot(snap: StateSnapshot) {
       if (activeStoryChapter) {
         const wonStory = snap.roundResult.winnerSeat === snap.mySeat;
         if (wonStory) {
+          const oppRows = snap.roundResult.rows.filter(r => r.seat !== snap.mySeat);
+          const avgLeft = oppRows.reduce((s, r) => s + r.left, 0) / Math.max(1, oppRows.length);
+          const earnedStars = snap.roundResult.isDragon || avgLeft >= 7 ? 3 : avgLeft >= 4 ? 2 : 1;
           const stRes = accountManager.completeStoryChapter(
             activeStoryChapter.id,
             activeStoryChapter.rewardCoins,
-            activeStoryChapter.rewardXp
+            activeStoryChapter.rewardXp,
+            earnedStars
           );
+          if (stRes.firstClear) lastNewlyUnlockedLevel = Math.min(STORY_CHAPTERS.length, activeStoryChapter.id + 1);
           syncAccountUI();
-          rewardEl.textContent = `🏆 BAB ${activeStoryChapter.id} TAKLUK! +${reward.coinReward + stRes.bonusCoins} 🪙 Koin • +${reward.xpReward + stRes.bonusXp} XP`;
+          const starStr = '★'.repeat(earnedStars) + '☆'.repeat(3 - earnedStars);
+          rewardEl.textContent = `🏆 LEVEL ${activeStoryChapter.id} TAKLUK (${starStr})! +${reward.coinReward + stRes.bonusCoins} 🪙 • +${reward.xpReward + stRes.bonusXp} XP`;
         } else {
-          rewardEl.textContent = `🪙 +${reward.coinReward} Koin • ⭐ +${reward.xpReward} XP • Coba lagi untuk kalahkan ${activeStoryChapter.bossName}!`;
+          rewardEl.textContent = `🪙 +${reward.coinReward} Koin • ⭐ +${reward.xpReward} XP • Coba lagi kalahkan ${activeStoryChapter.bossName}!`;
         }
         // Show Boss post-match dialogue right over result
         const ch = activeStoryChapter;
@@ -1906,17 +1940,19 @@ function updateHomeShowcaseAndStory() {
   const user = accountManager.getUser();
   const p = user.progress;
   const completed = p.storyCompletedChapters || [];
+  const starsMap = p.storyStars || {};
+  const totalStars = Object.values(starsMap).reduce((sum, s) => sum + s, 0);
   const nextChapter =
     STORY_CHAPTERS.find(c => !completed.includes(c.id)) || STORY_CHAPTERS[STORY_CHAPTERS.length - 1];
 
   $('homeStoryTitle').textContent = completed.length >= STORY_CHAPTERS.length
-    ? '🏆 Legenda Nusantara (Tamat!)'
-    : 'Legenda Meja Nusantara';
+    ? '🏆 Saga Nusantara (Tamat!)'
+    : 'Saga Peta VIP Nusantara';
   $('homeStorySub').textContent = completed.length >= STORY_CHAPTERS.length
-    ? 'Semua 5 Bab ditaklukkan! Pilih bab mana saja untuk duel ulang.'
+    ? `Semua ${STORY_CHAPTERS.length} Level ditaklukkan (⭐ ${totalStars}/${STORY_CHAPTERS.length * 3})! Pilih level mana saja untuk duel ulang.`
     : `${nextChapter.title} • Hadiah +${nextChapter.rewardCoins} 🪙`;
   $('homeStoryFill').style.width = `${Math.round((completed.length / STORY_CHAPTERS.length) * 100)}%`;
-  $('homeStoryPct').textContent = `${completed.length} / ${STORY_CHAPTERS.length} Bab`;
+  $('homeStoryPct').textContent = `${completed.length} / ${STORY_CHAPTERS.length} Level • ⭐ ${totalStars}`;
   $('homeStoryBoss').textContent = nextChapter.bossAvatar;
 
   const deck = CARD_DECKS.find(d => d.id === p.activeDeck) || CARD_DECKS[0];
@@ -2121,7 +2157,9 @@ function triggerFxPreview(effectId: string) {
     'dragon-fire': 'fire',
     'ice-blizzard': 'ice',
     'rainbow-holo': 'rainbow',
-    'galaxy-nova': 'galaxy'
+    'galaxy-nova': 'galaxy',
+    'katana-slash': 'katana',
+    'diamond-burst': 'diamond'
   };
   spawnParticles(map[effectId] || 'confetti', 110, true);
 }
@@ -2299,93 +2337,233 @@ heroStage.addEventListener('click', e => {
   triggerFxPreview(fx);
 });
 
-function renderStoryMap() {
+const PERSONA_LABELS: Record<AIPersona, string> = {
+  tactical: '🧠 Taktis',
+  aggressive: '🔥 Agresif',
+  counter: '🃏 Card Counter',
+  human: '👤 Pemain'
+};
+
+function buildSagaSvgPath(count: number): string {
+  const startY = 1885;
+  const endY = 115;
+  const points: { x: number; y: number }[] = [];
+  for (let i = 0; i < count; i++) {
+    const t = count > 1 ? i / (count - 1) : 0;
+    const y = startY - t * (startY - endY);
+    const x = 300 + Math.sin(t * Math.PI * 5.2 - 0.55) * 165;
+    points.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+  }
+  if (points.length === 0) return '';
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length; i++) {
+    const p0 = points[i - 1];
+    const p1 = points[i];
+    const midY = Math.round(((p0.y + p1.y) / 2) * 10) / 10;
+    d += ` C ${p0.x} ${midY}, ${p1.x} ${midY}, ${p1.x} ${p1.y}`;
+  }
+  return d;
+}
+
+function renderStoryMap(): HTMLElement | null {
   const user = accountManager.getUser();
   const completed = user.progress.storyCompletedChapters || [];
+  const starsMap = user.progress.storyStars || {};
+  const maxCompletedId = completed.length > 0 ? Math.max(...completed) : 0;
   const maxUnlocked = user.isAdmin
     ? STORY_CHAPTERS.length
-    : Math.min(STORY_CHAPTERS.length, completed.length + 1);
+    : Math.min(STORY_CHAPTERS.length, maxCompletedId + 1);
+  const activeLevelId =
+    STORY_CHAPTERS.find(c => !completed.includes(c.id))?.id ?? STORY_CHAPTERS[STORY_CHAPTERS.length - 1].id;
 
-  const list = $('storyChapterList');
-  list.innerHTML = '';
+  const totalStars = Object.values(starsMap).reduce((sum, s) => sum + s, 0);
+  $('sagaStarTotal').textContent = `⭐ ${totalStars} / ${STORY_CHAPTERS.length * 3}`;
 
-  STORY_CHAPTERS.forEach(ch => {
+  const lockedPath = document.getElementById('sagaPathLocked') as SVGPathElement | null;
+  const unlockedPath = document.getElementById('sagaPathUnlocked') as SVGPathElement | null;
+  const nodesLayer = $('sagaNodesLayer');
+  nodesLayer.innerHTML = '';
+
+  const svgD = buildSagaSvgPath(STORY_CHAPTERS.length);
+  if (lockedPath) lockedPath.setAttribute('d', svgD);
+  if (unlockedPath) unlockedPath.setAttribute('d', svgD);
+
+  const totalLen = lockedPath ? lockedPath.getTotalLength() : 0;
+  const denom = Math.max(1, STORY_CHAPTERS.length - 1);
+
+  if (unlockedPath && totalLen > 0) {
+    const targetProgress = (Math.max(1, maxUnlocked) - 1) / denom;
+    const targetOffset = Math.max(0, totalLen * (1 - targetProgress));
+    unlockedPath.style.strokeDasharray = `${totalLen}`;
+
+    if (lastNewlyUnlockedLevel !== null && lastNewlyUnlockedLevel === maxUnlocked && maxUnlocked > 1) {
+      const prevProgress = (maxUnlocked - 2) / denom;
+      const prevOffset = Math.max(0, totalLen * (1 - prevProgress));
+      unlockedPath.style.transition = 'none';
+      unlockedPath.style.strokeDashoffset = `${prevOffset}`;
+      unlockedPath.getBoundingClientRect();
+      requestAnimationFrame(() => {
+        unlockedPath.style.transition = '';
+        unlockedPath.style.strokeDashoffset = `${targetOffset}`;
+      });
+      lastNewlyUnlockedLevel = null;
+    } else {
+      unlockedPath.style.transition = 'none';
+      unlockedPath.style.strokeDashoffset = `${targetOffset}`;
+      requestAnimationFrame(() => {
+        unlockedPath.style.transition = '';
+      });
+    }
+  }
+
+  let activeNodeEl: HTMLElement | null = null;
+
+  STORY_CHAPTERS.forEach((ch, idx) => {
     const isDone = completed.includes(ch.id);
     const isUnlocked = user.isAdmin || ch.id <= maxUnlocked || isDone;
+    const isActive = ch.id === activeLevelId;
+    const earnedStars = starsMap[ch.id] || (isDone ? 1 : 0);
 
-    const card = document.createElement('div');
-    card.className = `story-ch-card ${isDone ? 'completed' : isUnlocked ? 'unlocked' : 'locked'}`;
-    card.innerHTML = `
-      <div class="sch-left">
-        <div class="sch-av">${ch.bossAvatar}</div>
-        <div class="sch-info">
-          <div class="sch-title-row">
-            <span class="sch-title">${ch.title}</span>
-            <span class="sch-diff">${ch.difficultyLabel}</span>
-          </div>
-          <div class="sch-loc">📍 ${ch.location} • Bos: <strong>${ch.bossName}</strong></div>
-          <div class="sch-syn">${ch.synopsis}</div>
-        </div>
-      </div>
-      <div class="sch-right">
-        <span class="sch-reward">🪙 +${ch.rewardCoins} • ⭐ +${ch.rewardXp} XP</span>
-        <button type="button" class="btn ${isDone ? 'btn-pass' : 'btn-play'}" style="height:34px;padding:0 14px;font-size:12px" ${isUnlocked ? '' : 'disabled'}>
-          ${isDone ? '✓ Main Lagi' : isUnlocked ? '⚔️ Tantang!' : '🔒 Terkunci'}
-        </button>
-      </div>
+    const dist = totalLen > 0 ? (idx / denom) * totalLen : 0;
+    const pt = lockedPath && totalLen > 0
+      ? lockedPath.getPointAtLength(dist)
+      : { x: 300, y: 1885 - (idx / denom) * 1770 };
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = [
+      'saga-node',
+      ch.isBoss ? 'boss' : '',
+      isDone ? 'completed' : '',
+      isActive ? 'active' : '',
+      !isUnlocked ? 'locked' : ''
+    ].filter(Boolean).join(' ');
+
+    btn.style.left = `${(pt.x / 600) * 100}%`;
+    btn.style.top = `${(pt.y / 1980) * 100}%`;
+    btn.setAttribute('aria-label', `${ch.title}${!isUnlocked ? ' (Terkunci)' : ''}`);
+
+    const pinHtml = isActive
+      ? `<div class="player-pin" title="Posisi Kamu">
+           <div class="player-pin-av">${user.avatar}</div>
+           <div class="player-pin-arrow"></div>
+         </div>`
+      : '';
+
+    const discInner = ch.isBoss
+      ? `<span class="boss-crown">👑</span>
+         <span class="chip-boss-av">${isUnlocked ? ch.bossAvatar : '🔒'}</span>
+         <span class="chip-boss-lvl">BOSS ${ch.id}</span>`
+      : isUnlocked
+        ? `<span class="chip-num">${ch.id}</span>`
+        : `<span class="chip-num" style="font-size:17px">🔒</span>`;
+
+    const starsHtml = isDone
+      ? `<div class="node-stars">${[1, 2, 3].map(s => `<span class="star ${s <= earnedStars ? 'earned' : 'empty'}">★</span>`).join('')}</div>`
+      : '';
+
+    const labelText = ch.isBoss ? `👑 ${ch.bossName}` : `Lv.${ch.id} • ${ch.bossName}`;
+
+    btn.innerHTML = `
+      ${pinHtml}
+      <div class="chip-disc">${discInner}</div>
+      ${starsHtml}
+      <span class="node-label">${labelText}</span>
     `;
 
-    const btn = card.querySelector<HTMLButtonElement>('button');
-    btn?.addEventListener('click', () => {
-      if (!isUnlocked) return;
+    btn.addEventListener('click', () => {
+      if (!isUnlocked) {
+        AudioFX.pass();
+        showToast(`🔒 Selesaikan Level ${ch.id - 1} dulu untuk membuka Level ${ch.id}!`);
+        return;
+      }
       AudioFX.click();
       $('storyModal').classList.remove('open');
       openDialogue(ch, 'intro');
     });
 
-    list.appendChild(card);
+    nodesLayer.appendChild(btn);
+    if (isActive) activeNodeEl = btn;
   });
+
+  return activeNodeEl;
 }
 
 function openStoryModal() {
-  renderStoryMap();
   $('storyModal').classList.add('open');
+  const activeNodeEl = renderStoryMap();
+  if (activeNodeEl) {
+    requestAnimationFrame(() => {
+      activeNodeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
 }
 
 function openDialogue(chapter: StoryChapter, mode: 'intro' | 'win' | 'lose') {
   pendingDialogueChapter = chapter;
   dialogueMode = mode;
 
+  const zone = STORY_ZONES.find(z => z.id === chapter.zone);
+  const zoneLabel = zone ? zone.name.replace(/^ZONA \d+ • /, '') : chapter.location.toUpperCase();
+
   $('dlgChapterTag').textContent =
-    mode === 'intro' ? `BAB ${chapter.id} • ${chapter.location.toUpperCase()}`
-    : mode === 'win' ? `🏆 KEMENANGAN BAB ${chapter.id}!`
-    : `💥 KALAH DI BAB ${chapter.id}`;
+    mode === 'intro'
+      ? `${chapter.isBoss ? '👑 BOSS STAGE • ' : ''}LEVEL ${chapter.id} • ${zoneLabel}`
+      : mode === 'win'
+        ? `🏆 KEMENANGAN LEVEL ${chapter.id}!`
+        : `💥 KALAH DI LEVEL ${chapter.id}`;
   $('dlgPortrait').textContent = chapter.bossAvatar;
   $('dlgBossName').textContent = chapter.bossName;
-  $('dlgBossTitle').textContent = chapter.bossTitle;
+  $('dlgBossTitle').textContent = `${chapter.bossTitle} • ${chapter.difficultyLabel}`;
   $('dlgText').textContent =
     mode === 'intro' ? `"${chapter.introQuote}"`
     : mode === 'win' ? `"${chapter.winQuote}"`
     : `"${chapter.loseQuote}"`;
+
+  const oppBlock = $('dlgOpponentsBlock');
+  const starsBlock = $('dlgStarsBlock');
+  const oppList = $('dlgOppList');
+  const starList = $('dlgStarList');
+
+  if (mode === 'intro') {
+    oppBlock.style.display = 'block';
+    starsBlock.style.display = 'block';
+    oppList.innerHTML = chapter.opponents
+      .map(
+        opp => `
+        <div class="dlg-opp-chip">
+          <span class="doc-av">${opp.avatar}</span>
+          <div>
+            <div class="doc-n">${opp.name}</div>
+            <div class="doc-s">${PERSONA_LABELS[opp.persona] || opp.persona}</div>
+          </div>
+        </div>`
+      )
+      .join('');
+    starList.innerHTML = chapter.starRules.map(rule => `<li>${rule}</li>`).join('');
+  } else {
+    oppBlock.style.display = 'none';
+    starsBlock.style.display = 'none';
+  }
 
   const rewardPill = $('dlgRewardPill');
   const cancelBtn = $('btnDlgCancel');
   const actionBtn = $('btnDlgAction');
 
   if (mode === 'intro') {
-    rewardPill.textContent = `Hadiah Kemenangan: 🪙 +${chapter.rewardCoins} Koin • ⭐ +${chapter.rewardXp} XP`;
-    cancelBtn.textContent = '← Pilih Bab Lain';
-    actionBtn.textContent = '⚔️ Mulai Duel!';
+    rewardPill.textContent = `Hadiah Kemenangan: 🪙 +${chapter.rewardCoins} Chip • ⭐ +${chapter.rewardXp} XP`;
+    cancelBtn.textContent = '← Peta Saga';
+    actionBtn.textContent = '⚔️ Tantang!';
   } else if (mode === 'win') {
     const nextCh = STORY_CHAPTERS.find(c => c.id === chapter.id + 1);
     rewardPill.textContent = nextCh
-      ? `🎉 Bab ${nextCh.id} (${nextCh.bossName}) kini terbuka!`
-      : '👑 SELAMAT! Kamu telah menamatkan seluruh Story Mode Nusantara!';
-    cancelBtn.textContent = '🗺️ Peta Story';
-    actionBtn.textContent = nextCh ? `Lanjut Bab ${nextCh.id} →` : '🏠 Kembali ke Home';
+      ? `🎉 Level ${nextCh.id} (${nextCh.bossName}) kini terbuka di Peta Saga!`
+      : '👑 SELAMAT! Kamu telah menamatkan seluruh 15 Level Saga VIP Nusantara!';
+    cancelBtn.textContent = '🗺️ Peta Saga';
+    actionBtn.textContent = nextCh ? `Lanjut Level ${nextCh.id} →` : '🏠 Kembali ke Home';
   } else {
     rewardPill.textContent = `Tips: Gunakan tombol 💡 Saran & Urut: Kombo untuk membalikkan keadaan!`;
-    cancelBtn.textContent = '🗺️ Peta Story';
+    cancelBtn.textContent = '🗺️ Peta Saga';
     actionBtn.textContent = '🔄 Tantang Lagi!';
   }
 

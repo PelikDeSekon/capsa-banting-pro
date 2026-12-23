@@ -273,17 +273,17 @@
           <!-- FEATURED STORY MODE CARD -->
           <button type="button" class="story-hero-card" id="btnOpenStory">
             <div class="shc-left">
-              <div class="shc-badge">📖 STORY MODE • KAMPANYE 5 BAB</div>
+              <div class="shc-badge">🗺️ STORY SAGA • 15 LEVEL &amp; 3 ZONA VIP</div>
               <div class="shc-title" id="homeStoryTitle">Legenda Meja Nusantara</div>
-              <div class="shc-sub" id="homeStorySub">Bab 1: Warung Kopi Mang Udin • Hadiah +200 🪙</div>
+              <div class="shc-sub" id="homeStorySub">Level 1: Pemanasan Pos Ronda • Hadiah +150 🪙</div>
               <div class="shc-progress-wrap">
                 <div class="shc-bar"><div class="shc-fill" id="homeStoryFill" style="width:0%"></div></div>
-                <span class="shc-pct" id="homeStoryPct">0 / 5 Bab</span>
+                <span class="shc-pct" id="homeStoryPct">0 / 15 Level</span>
               </div>
             </div>
             <div class="shc-right">
-              <div class="shc-boss-av" id="homeStoryBoss">☕</div>
-              <span class="shc-cta">MAIN →</span>
+              <div class="shc-boss-av" id="homeStoryBoss">🎸</div>
+              <span class="shc-cta">PETA SAGA →</span>
             </div>
           </button>
 
@@ -432,36 +432,93 @@
     </div>
   </div>
 
-  <!-- MODAL: STORY MODE CAMPAIGN MAP -->
+  <!-- MODAL: VERTICAL SAGA MAP (CANDY CRUSH STYLE — VIP DARK-GOLD LOUNGE) -->
   <div class="modal-backdrop" id="storyModal">
-    <div class="modal-card story-map-card">
-      <div class="modal-title">
-        <span>📖 Story Mode: Legenda Meja Nusantara</span>
-        <button class="icon-btn" id="btnCloseStory">✕</button>
+    <div class="modal-card saga-modal-card">
+      <div class="saga-header">
+        <div>
+          <div class="modal-title" style="margin-bottom:2px">
+            <span>🗺️ Peta Saga: Legenda Nusantara</span>
+          </div>
+          <div class="saga-sub">Mulai dari <strong>Bronze Room (Bawah)</strong> mendaki menuju <strong>Royal Lounge (Puncak)</strong>!</div>
+        </div>
+        <div class="saga-header-right">
+          <span class="pill gold" id="sagaStarTotal">⭐ 0 / 45</span>
+          <button class="icon-btn" id="btnCloseStory">✕</button>
+        </div>
       </div>
-      <div class="modal-sub">Taklukkan 5 arena legendaris dari Warung Kopi Bandung hingga Final Istana Emas Sultan untuk meraih koin besar dan gelar Legenda!</div>
-      <div class="story-chapter-list" id="storyChapterList"></div>
+
+      <div class="saga-scroll" id="sagaMapScroll">
+        <div class="saga-stage" id="sagaStage">
+          <!-- 3 Smooth Zone Background Bands (Top = Royal, Mid = Emerald, Bottom = Bronze) -->
+          <div class="saga-zone-bg zone-royal">
+            <div class="zone-banner"><span class="zb-tag">ZONA 3</span><strong>👑 ROYAL LOUNGE</strong><span>Arena Cyber &amp; Istana Emas Sultan</span></div>
+          </div>
+          <div class="saga-zone-bg zone-emerald">
+            <div class="zone-banner"><span class="zb-tag">ZONA 2</span><strong>💎 EMERALD CLUB</strong><span>Klub VIP Jakarta &amp; Kapal Pesiar Bali</span></div>
+          </div>
+          <div class="saga-zone-bg zone-bronze">
+            <div class="zone-banner"><span class="zb-tag">ZONA 1</span><strong>🥉 BRONZE ROOM</strong><span>Warung Kopi &amp; Meja Pemula</span></div>
+          </div>
+
+          <!-- Dual-Layer Winding S-Curve SVG Path -->
+          <svg class="saga-svg" id="sagaSvg" viewBox="0 0 600 1980" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="sagaGoldGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+                <stop offset="0%" stop-color="#f59e0b" />
+                <stop offset="50%" stop-color="#fde047" />
+                <stop offset="100%" stop-color="#f5c857" />
+              </linearGradient>
+              <filter id="sagaGoldGlow" x="-20%" y="-5%" width="140%" height="110%">
+                <feGaussianBlur stdDeviation="5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <path id="sagaPathLocked" class="saga-path-locked" fill="none" />
+            <path id="sagaPathUnlocked" class="saga-path-unlocked" fill="none" stroke="url(#sagaGoldGrad)" filter="url(#sagaGoldGlow)" />
+          </svg>
+
+          <!-- Level Chip Nodes positioned dynamically via path.getPointAtLength() -->
+          <div class="saga-nodes-layer" id="sagaNodesLayer"></div>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- MODAL: STORY BOSS DIALOGUE CUTSCENE -->
+  <!-- MODAL: LEVEL PREVIEW & BOSS DIALOGUE CUTSCENE -->
   <div class="modal-backdrop" id="dialogueModal">
     <div class="modal-card dialogue-card">
-      <div class="dlg-chapter-tag" id="dlgChapterTag">BAB 1 • WARUNG KOPI MANG UDIN</div>
+      <div class="dlg-chapter-tag" id="dlgChapterTag">LEVEL 1 • BRONZE ROOM</div>
       <div class="dlg-stage">
-        <div class="dlg-portrait" id="dlgPortrait">☕</div>
+        <div class="dlg-portrait" id="dlgPortrait">🎸</div>
         <div class="dlg-bubble">
           <div class="dlg-speaker">
-            <strong id="dlgBossName">Mang Udin</strong>
-            <span id="dlgBossTitle">Jawara Warung Kopi</span>
+            <strong id="dlgBossName">Kang Asep</strong>
+            <span id="dlgBossTitle">Jagoan Pos Ronda</span>
           </div>
-          <p class="dlg-text" id="dlgText">"Hehe, anak baru ya? Sini duduk..."</p>
+          <p class="dlg-text" id="dlgText">"Santai aja bro, baru pemanasan!"</p>
         </div>
       </div>
-      <div class="dlg-reward-pill" id="dlgRewardPill">Hadiah Kemenangan: 🪙 +200 Koin • ⭐ +100 XP</div>
+
+      <!-- Opponents & AI Playstyles -->
+      <div class="dlg-info-block" id="dlgOpponentsBlock">
+        <div class="dlg-block-title">⚔️ Lawan &amp; Gaya Main AI</div>
+        <div class="dlg-opp-row" id="dlgOppList"></div>
+      </div>
+
+      <!-- 3-Star Requirements -->
+      <div class="dlg-info-block" id="dlgStarsBlock">
+        <div class="dlg-block-title">⭐ Syarat Perolehan 3 Bintang</div>
+        <ul class="dlg-star-list" id="dlgStarList"></ul>
+      </div>
+
+      <div class="dlg-reward-pill" id="dlgRewardPill">Hadiah Kemenangan: 🪙 +150 Koin • ⭐ +80 XP</div>
       <div class="modal-footer" style="justify-content:space-between">
-        <button class="btn btn-pass" id="btnDlgCancel">← Pilih Bab Lain</button>
-        <button class="btn btn-play" id="btnDlgAction">⚔️ Mulai Duel!</button>
+        <button class="btn btn-pass" id="btnDlgCancel">← Peta Saga</button>
+        <button class="btn btn-play" id="btnDlgAction">⚔️ Tantang!</button>
       </div>
     </div>
   </div>
@@ -694,9 +751,9 @@
       <div class="modal-sub">Gunakan koin dari kemenangan, BOM kartu 2 (+75 🪙), dan bonus harian untuk membuka tampilan meja, deck kartu &amp; efek visual eksklusif!</div>
 
       <div class="shop-tabs shop-tabs-3">
-        <button type="button" class="shop-tab active" id="tabShopTables">🎨 Meja (10)</button>
-        <button type="button" class="shop-tab" id="tabShopDecks">🃏 Kartu (10)</button>
-        <button type="button" class="shop-tab" id="tabShopEffects">✨ Efek (8)</button>
+        <button type="button" class="shop-tab active" id="tabShopTables">🎨 Meja (13)</button>
+        <button type="button" class="shop-tab" id="tabShopDecks">🃏 Kartu (13)</button>
+        <button type="button" class="shop-tab" id="tabShopEffects">✨ Efek (10)</button>
       </div>
 
       <div class="shop-grid" id="shopGrid"></div>

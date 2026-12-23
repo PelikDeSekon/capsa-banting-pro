@@ -97,6 +97,30 @@ export const TABLE_THEMES: TableTheme[] = [
     desc: 'Batu basal gelap membara dengan pendar magma merah-oranye.',
     previewBg: 'radial-gradient(circle, #7c2d12, #180604)',
     previewBorder: '#fb923c'
+  },
+  {
+    id: 'samurai-bamboo',
+    name: 'Taman Bambu Samurai',
+    price: 2300,
+    desc: 'Hijau zaitun zen berbingkai merah vermilion & bilah emas.',
+    previewBg: 'radial-gradient(circle, #2d4728, #0c170b)',
+    previewBorder: '#ef4444'
+  },
+  {
+    id: 'monaco-ivory',
+    name: 'Monako Marmer Emas',
+    price: 2500,
+    desc: 'Nuansa marmer espresso-gading mewah ala VIP Eropa.',
+    previewBg: 'radial-gradient(circle, #3f3830, #14110e)',
+    previewBorder: '#f5d08a'
+  },
+  {
+    id: 'celestial-dome',
+    name: 'Kubah Bintang Emas',
+    price: 3200,
+    desc: 'Langit malam astronomi bertabur orbit emas berkilau.',
+    previewBg: 'radial-gradient(circle, #172554, #050a1f)',
+    previewBorder: '#fbbf24'
   }
 ];
 
@@ -183,6 +207,24 @@ export const CARD_DECKS: CardDeckTheme[] = [
     previewBackBg: 'linear-gradient(135deg, #4c1d95, #1e1b4b)'
   },
   {
+    id: 'samurai-katana',
+    name: 'Katana Samurai',
+    price: 2100,
+    desc: 'Kartu gading-hitam tajam beraksen merah vermilion khas samurai.',
+    previewCardBg: 'linear-gradient(160deg, #faf7f2, #e7dfd5)',
+    previewCardColor: '#1c1917',
+    previewBackBg: 'linear-gradient(135deg, #b91c1c, #1c1917)'
+  },
+  {
+    id: 'emerald-royal',
+    name: 'Zamrud Royal',
+    price: 2300,
+    desc: 'Kartu hijau zamrud gelap elegan dengan cetakan emas berkilau.',
+    previewCardBg: 'linear-gradient(160deg, #064e3b, #022c22)',
+    previewCardColor: '#fde68a',
+    previewBackBg: 'linear-gradient(135deg, #059669, #022c22)'
+  },
+  {
     id: 'holo-prism',
     name: 'Hologram Prismatik',
     price: 2800,
@@ -190,6 +232,15 @@ export const CARD_DECKS: CardDeckTheme[] = [
     previewCardBg: 'linear-gradient(135deg, #fce7f3, #dbeafe, #fef9c3)',
     previewCardColor: '#1e1b4b',
     previewBackBg: 'linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4)'
+  },
+  {
+    id: 'cyber-gold',
+    name: 'Cyber Gold Carbon',
+    price: 3000,
+    desc: 'Kartu serat karbon hitam dengan garis neon emas berteknologi tinggi.',
+    previewCardBg: 'linear-gradient(160deg, #18181b, #09090b)',
+    previewCardColor: '#facc15',
+    previewBackBg: 'linear-gradient(135deg, #ca8a04, #18181b)'
   }
 ];
 
@@ -215,7 +266,7 @@ export const VISUAL_EFFECTS: VisualEffectTheme[] = [
     id: 'gold-aura',
     name: 'Hujan Emas Sultan',
     price: 1100,
-    desc: 'Debu emas melayang konstan + gelombang kejut & hujan koin emas tebal!',
+    desc: 'Debu emas melayang + gelombang kejut & gong hujan koin emas!',
     previewBg: 'linear-gradient(135deg, #78350f, #eab308)',
     previewIcon: '🪙'
   },
@@ -223,7 +274,7 @@ export const VISUAL_EFFECTS: VisualEffectTheme[] = [
     id: 'lightning',
     name: 'Petir Siber',
     price: 1500,
-    desc: 'Sambaran kilat petir asli di layar + ledakan listrik cyan menyala!',
+    desc: 'Sambaran kilat petir asli di layar + guntur listrik menyala!',
     previewBg: 'linear-gradient(135deg, #0c4a6e, #22d3ee)',
     previewIcon: '⚡'
   },
@@ -231,7 +282,7 @@ export const VISUAL_EFFECTS: VisualEffectTheme[] = [
     id: 'sakura-storm',
     name: 'Badai Sakura',
     price: 1700,
-    desc: 'Kelopak sakura melayang lembut + pusaran kelopak pink tebal tiap banting!',
+    desc: 'Kelopak sakura melayang + pusaran kelopak & genderang Taiko!',
     previewBg: 'linear-gradient(135deg, #831843, #f472b6)',
     previewIcon: '🌸'
   },
@@ -239,7 +290,7 @@ export const VISUAL_EFFECTS: VisualEffectTheme[] = [
     id: 'dragon-fire',
     name: 'Api Naga Nusantara',
     price: 1900,
-    desc: 'Bara api naik terus dari bawah meja + ledakan gelombang api naga!',
+    desc: 'Bara api naik terus + raungan naga & ledakan gelombang magma!',
     previewBg: 'linear-gradient(135deg, #7f1d1d, #f97316)',
     previewIcon: '🔥'
   },
@@ -247,15 +298,23 @@ export const VISUAL_EFFECTS: VisualEffectTheme[] = [
     id: 'ice-blizzard',
     name: 'Badai Es Arktik',
     price: 2100,
-    desc: 'Salju kristal turun di meja + ledakan serpihan es & kilat biru dingin!',
+    desc: 'Salju kristal turun + ledakan serpihan es & pecahan gletser!',
     previewBg: 'linear-gradient(135deg, #0369a1, #7dd3fc)',
     previewIcon: '❄️'
+  },
+  {
+    id: 'katana-slash',
+    name: 'Tebasan Katana',
+    price: 2400,
+    desc: 'Sabetan cahaya bilah pedang melintang di layar + percikan baja!',
+    previewBg: 'linear-gradient(135deg, #7f1d1d, #dc2626, #fef08a)',
+    previewIcon: '⚔️'
   },
   {
     id: 'rainbow-holo',
     name: 'Pelangi Hologram',
     price: 2500,
-    desc: 'Aura prismatik pelangi berputar + ledakan bintang warna-warni tebal!',
+    desc: 'Aura prismatik pelangi berputar + laser arcade warna-warni!',
     previewBg: 'linear-gradient(135deg, #ec4899, #8b5cf6, #06b6d4)',
     previewIcon: '🌈'
   },
@@ -263,9 +322,17 @@ export const VISUAL_EFFECTS: VisualEffectTheme[] = [
     id: 'galaxy-nova',
     name: 'Supernova Galaksi',
     price: 2800,
-    desc: 'Bintang kosmik melayang + gelombang kejut supernova ungu-cyan masif!',
+    desc: 'Bintang kosmik melayang + implosi vakum & gelombang supernova!',
     previewBg: 'linear-gradient(135deg, #312e81, #a855f7, #22d3ee)',
     previewIcon: '🌌'
+  },
+  {
+    id: 'diamond-burst',
+    name: 'Ledakan Berlian',
+    price: 3000,
+    desc: 'Kilau kristal berlian putih-biru + gelombang kejut permata!',
+    previewBg: 'linear-gradient(135deg, #0ea5e9, #e0f2fe, #6366f1)',
+    previewIcon: '💎'
   }
 ];
 
@@ -285,6 +352,7 @@ export interface AccountProgress {
   activeDeck: string;
   activeEffect: string;
   storyCompletedChapters: number[];
+  storyStars: Record<number, number>;
   lastDailyClaim: string | null; // YYYY-MM-DD
 }
 
@@ -332,12 +400,16 @@ export function createDefaultProgress(startingCoins = 1000): AccountProgress {
     activeDeck: 'classic',
     activeEffect: 'classic',
     storyCompletedChapters: [],
+    storyStars: {},
     lastDailyClaim: null
   };
 }
 
 export function createAdminProgress(existing?: Partial<AccountProgress>): AccountProgress {
   const base = createDefaultProgress(999999);
+  const allChapters = Array.from({ length: 15 }, (_, i) => i + 1);
+  const allStars: Record<number, number> = {};
+  allChapters.forEach(id => (allStars[id] = 3));
   return {
     ...base,
     ...existing,
@@ -346,7 +418,8 @@ export function createAdminProgress(existing?: Partial<AccountProgress>): Accoun
     ownedTables: TABLE_THEMES.map(t => t.id),
     ownedDecks: CARD_DECKS.map(d => d.id),
     ownedEffects: VISUAL_EFFECTS.map(e => e.id),
-    storyCompletedChapters: existing?.storyCompletedChapters || [1, 2, 3, 4, 5],
+    storyCompletedChapters: existing?.storyCompletedChapters?.length ? existing.storyCompletedChapters : allChapters,
+    storyStars: existing?.storyStars && Object.keys(existing.storyStars).length ? existing.storyStars : allStars,
     activeTable: existing?.activeTable || 'sultan-gold',
     activeDeck: existing?.activeDeck || 'sultan-foil',
     activeEffect: existing?.activeEffect || 'rainbow-holo'
@@ -671,19 +744,29 @@ export class AccountManager {
     this.save();
   }
 
-  completeStoryChapter(chapterId: number, rewardCoins: number, rewardXp: number): { firstClear: boolean; bonusCoins: number; bonusXp: number } {
+  completeStoryChapter(
+    chapterId: number,
+    rewardCoins: number,
+    rewardXp: number,
+    earnedStars = 3
+  ): { firstClear: boolean; bonusCoins: number; bonusXp: number; stars: number } {
     const p = this.current.progress;
     if (!p.storyCompletedChapters) p.storyCompletedChapters = [];
+    if (!p.storyStars) p.storyStars = {};
     const firstClear = !p.storyCompletedChapters.includes(chapterId);
     if (firstClear) {
       p.storyCompletedChapters.push(chapterId);
     }
+    const prevStars = p.storyStars[chapterId] || 0;
+    const bestStars = Math.max(prevStars, Math.min(3, Math.max(1, earnedStars)));
+    p.storyStars[chapterId] = bestStars;
+
     const bonusCoins = firstClear ? rewardCoins : Math.round(rewardCoins * 0.4);
     const bonusXp = firstClear ? rewardXp : Math.round(rewardXp * 0.4);
     p.coins += bonusCoins;
     p.xp += bonusXp;
     this.save();
-    return { firstClear, bonusCoins, bonusXp };
+    return { firstClear, bonusCoins, bonusXp, stars: bestStars };
   }
 
   buyOrEquipTable(tableId: string): { ok: boolean; action: 'equipped' | 'bought' | 'insufficient'; item?: TableTheme } {
