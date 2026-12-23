@@ -71,6 +71,7 @@ export interface StateSnapshot {
   round: number;
   turn: number;
   tablePlay: TablePlay | null;
+  prevTablePlay: TablePlay | null;
   passCount: number;
   mustInclude3D: boolean;
   roundActive: boolean;

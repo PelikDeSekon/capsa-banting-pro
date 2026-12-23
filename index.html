@@ -9,6 +9,7 @@
 <body>
 <div class="app-shell" id="appShell">
   <div class="table-ring"></div>
+  <div class="table-watermark">CAPSA BANTING • NUSANTARA</div>
 
   <!-- TOP BAR -->
   <header class="top-bar">
@@ -16,7 +17,7 @@
       <div class="brand-emblem">♠</div>
       <div>
         <div class="brand-title">CAPSA BANTING PRO</div>
-        <div class="brand-sub">Multiplayer 1–4 Pemain • Aturan 3♦ &amp; Bom 2</div>
+        <div class="brand-sub">Multiplayer 1–4 Pemain • 3♦ &amp; Bom Kartu 2</div>
       </div>
     </div>
 
@@ -29,14 +30,47 @@
 
     <div class="top-actions">
       <button class="icon-btn" id="btnOpenMenu" title="Menu & Multiplayer">🏠 Lobby</button>
+      <button class="icon-btn" id="btnCheatSheet" title="Contekan Urutan Kartu & Kombo">📋 Urutan</button>
+      <button class="icon-btn" id="btnTutorial" title="Panduan Visual Cepat">❓ Cara Main</button>
       <button class="icon-btn" id="btnTracker" title="Pelacak Kartu & Riwayat">📊 Pelacak</button>
-      <button class="icon-btn" id="btnRules" title="Panduan & Kombinasi">📖 Aturan</button>
-      <button class="icon-btn" id="btnSettings" title="Pengaturan Permainan">⚙️ Setelan</button>
+      <button class="icon-btn" id="btnRules" title="Aturan Lengkap">📖 Aturan</button>
+      <button class="icon-btn" id="btnSettings" title="Pengaturan Meja">⚙️</button>
       <button class="icon-btn active" id="btnSound" title="Suara">🔊</button>
     </div>
   </header>
 
-  <!-- ARENA (Relative positions: opp-1 = Left, opp-2 = Top, opp-3 = Right) -->
+  <!-- FLOATING COMPACT CHEAT SHEET (Never blocks gameplay) -->
+  <div class="cheat-popover" id="cheatPopover">
+    <div class="cheat-head">
+      <span>📋 Contekan Cepat</span>
+      <button class="cheat-close" id="btnCloseCheat">✕</button>
+    </div>
+    <div class="cheat-row">
+      <div class="cheat-label">Nilai (Kecil → Besar)</div>
+      <div class="cheat-val"><code>3 4 5 6 7 8 9 10 J Q K A <strong>2</strong></code></div>
+    </div>
+    <div class="cheat-row">
+      <div class="cheat-label">Kembang (Kecil → Besar)</div>
+      <div class="cheat-val">
+        <span class="s-red">♦ Wajik</span> &lt;
+        <span class="s-blk">♣ Keriting</span> &lt;
+        <span class="s-red">♥ Hati</span> &lt;
+        <span class="s-blk">♠ Sekop</span>
+      </div>
+    </div>
+    <div class="cheat-row">
+      <div class="cheat-label">Urutan 5 Kartu (Lemah → Kuat)</div>
+      <ol class="cheat-list">
+        <li><strong>Straight</strong> (Seri 5 berurutan)</li>
+        <li><strong>Flush</strong> (5 sama kembang)</li>
+        <li><strong>Full House</strong> (3 sama + 2 sama)</li>
+        <li><strong>Four of a Kind</strong> (4 sama + 1) <span class="bom-tag">BOM 2</span></li>
+        <li><strong>Straight Flush</strong> (Seri + Bunga) <span class="bom-tag">BOM 2</span></li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- ARENA -->
   <main class="arena">
     <!-- TOP OPPONENT (rel 2) -->
     <div class="seat seat-top">
@@ -70,18 +104,29 @@
 
     <!-- CENTER TABLE -->
     <section class="center-felt">
-      <div class="table-status-banner" id="turnBanner">
-        <span class="dot"></span>
-        <span id="turnText">Pilih mode permainan di Lobby...</span>
+      <div class="table-top-strip">
+        <div class="table-status-banner" id="turnBanner">
+          <span class="dot" id="turnDot"></span>
+          <span id="turnText">Pilih mode permainan di Lobby...</span>
+        </div>
+        <div class="pass-progress" id="passProgress" title="Jika 3 pemain lewat, pemilik kartu terakhir bebas jalan!"></div>
       </div>
 
       <div class="played-zone" id="playedZone">
+        <div class="table-type-badge" id="tableTypeBadge" style="display:none"></div>
+        <div class="prev-ghost-cards" id="prevGhostCards"></div>
         <div class="played-cards" id="playedCards"></div>
         <div class="played-meta" id="playedMeta"></div>
-        <div class="empty-table-hint" id="emptyHint">Meja kosong — Bebas keluarkan kombinasi!</div>
+        <div class="empty-table-hint" id="emptyHint">
+          <div style="font-size:20px;margin-bottom:4px">✨</div>
+          <div>Meja Kosong — Bebas Keluarkan Kombinasi!</div>
+          <div style="font-size:11px;opacity:0.75;margin-top:2px">Single • Pair • Tris • 5-Kartu</div>
+        </div>
       </div>
 
+      <div class="turn-flow-hint">↻ Arah Giliran: Searah Jarum Jam</div>
       <div class="dramatic-callout" id="dramaticCallout">BANTING!</div>
+      <div class="toast-banner" id="toastBanner"></div>
     </section>
 
     <!-- RIGHT OPPONENT (rel 3) -->
@@ -101,20 +146,23 @@
   </main>
 
   <!-- PLAYER DOCK (rel 0 = Me) -->
-  <footer class="player-dock">
+  <footer class="player-dock" id="playerDock">
+    <div class="my-turn-pill" id="myTurnPill">⚡ GILIRAN ANDA!</div>
+
     <div class="dock-toolbar">
       <div class="selection-readout" id="selectionReadout">Pilih kartu untuk dimainkan</div>
 
       <div class="quick-combos">
-        <button class="chip-btn" id="btnSort" title="Ubah urutan kartu (S)">⇅ Urut: Nilai</button>
-        <button class="chip-btn" id="btnPickPair" title="Cari Pair legal">Pair</button>
-        <button class="chip-btn" id="btnPickTrips" title="Cari Tris legal">Tris</button>
-        <button class="chip-btn" id="btnPickFive" title="Cari Kombinasi 5 Kartu legal">5-Kartu</button>
+        <button class="chip-btn" id="btnSort" title="Ubah urutan: Nilai → Kembang → Kombo (S)">⇅ Urut: Nilai</button>
+        <button class="chip-btn" id="btnPickSingle" title="Pilih Single legal">Single</button>
+        <button class="chip-btn" id="btnPickPair" title="Pilih Pair legal">Pair</button>
+        <button class="chip-btn" id="btnPickTrips" title="Pilih Tris legal">Tris</button>
+        <button class="chip-btn" id="btnPickFive" title="Pilih 5-Kartu legal">5-Kartu</button>
         <button class="chip-btn" id="btnClear" title="Batal pilih (C)">Reset</button>
       </div>
 
       <div class="action-buttons">
-        <button class="btn btn-hint" id="btnHint" title="Saran taktis (H)">💡 Saran</button>
+        <button class="btn btn-hint" id="btnHint" title="Saran langkah terbaik (H)">💡 Saran</button>
         <button class="btn btn-pass" id="btnPass" title="Lewat giliran (P)">Lewat</button>
         <button class="btn btn-play" id="btnPlay" title="Mainkan kartu (Enter)">Banting!</button>
       </div>
@@ -128,7 +176,7 @@
     <div class="player-footer-info">
       <span id="myProfileLabel">Pemain: <strong>Anda</strong></span>
       <span>Chip: <span class="chips-val" id="chips-rel-0">🪙 1.000</span></span>
-      <span>Sisa Kartu: <strong id="count-rel-0">13</strong></span>
+      <span>Sisa: <strong id="count-rel-0">13</strong> kartu</span>
       <span>Menang: <strong id="wins-rel-0">0</strong></span>
       <div class="emote-strip" id="emoteStrip" title="Kirim Emote ke Meja">
         <button class="emote-btn" data-emote="🔥 Banting!">🔥</button>
@@ -136,6 +184,7 @@
         <button class="emote-btn" data-emote="😱 Gawat!">😱</button>
         <button class="emote-btn" data-emote="👏 Mantap!">👏</button>
         <button class="emote-btn" data-emote="🤔 Mikir...">🤔</button>
+        <button class="emote-btn" data-emote="🙏 Ampun!">🙏</button>
       </div>
     </div>
   </footer>
@@ -146,10 +195,18 @@
       <span>📊 Pelacak Kartu Sisa</span>
       <button class="icon-btn" id="btnCloseDrawer">✕</button>
     </div>
+
+    <div class="high-cards-box">
+      <div class="hc-title">Status Kartu Kunci (2 &amp; A)</div>
+      <div class="hc-row" id="keyTwosRow"></div>
+      <div class="hc-row" id="keyAcesRow"></div>
+    </div>
+
     <div class="tracker-grid" id="trackerGrid"></div>
     <div style="font-size:11px;color:var(--text-muted)">
-      Jumlah kartu per angka yang <strong>belum dimainkan</strong>. Kartu <strong>2</strong> &amp; <strong>A</strong> disorot emas.
+      Angka menunjukkan sisa kartu yang <strong>belum keluar ke meja</strong>.
     </div>
+
     <div class="drawer-header" style="margin-top:4px">
       <span>📜 Riwayat Permainan</span>
     </div>
@@ -165,7 +222,7 @@
           <span>♠ Capsa Banting Pro</span>
           <span class="badge-live">1–4 Pemain</span>
         </div>
-        <div class="modal-sub">Main sendiri melawan 3 AI cerdas, atau buat ruangan online untuk 2–4 teman (kursi kosong otomatis diisi AI Bot).</div>
+        <div class="modal-sub">Main solo melawan 3 AI berkarakter, atau buat ruangan online untuk 2–4 teman (kursi kosong otomatis diisi AI Bot).</div>
 
         <div class="profile-box">
           <div class="field-group">
@@ -192,7 +249,7 @@
             <span class="mode-ico">⚡</span>
             <div>
               <div class="mode-t">Main Solo (vs 3 AI)</div>
-              <div class="mode-d">Langsung main offline tanpa menunggu</div>
+              <div class="mode-d">Langsung main tanpa menunggu</div>
             </div>
           </button>
 
@@ -200,7 +257,7 @@
             <span class="mode-ico">🏠</span>
             <div>
               <div class="mode-t">Buat Ruangan Online</div>
-              <div class="mode-d">Undang 1–3 teman dengan kode / link</div>
+              <div class="mode-d">Undang 1–3 teman via kode/link</div>
             </div>
           </button>
         </div>
@@ -213,6 +270,10 @@
           </div>
         </div>
 
+        <div class="lobby-footer-links">
+          <button class="link-btn" id="btnOpenTutFromHome">❓ Baru pertama main? Lihat Panduan Visual (30 detik)</button>
+        </div>
+
         <div class="lobby-status-msg" id="lobbyErrorMsg"></div>
       </div>
 
@@ -222,7 +283,7 @@
           <span>🏠 Ruang Tunggu Multiplayer</span>
           <span class="badge-live" id="lobbyHumanCount">1 / 4 Pemain</span>
         </div>
-        <div class="modal-sub" id="lobbyRoomSub">Bagikan kode atau link undangan. Bisa mulai dengan 1, 2, 3, atau 4 pemain — kursi kosong otomatis diisi AI Bot!</div>
+        <div class="modal-sub" id="lobbyRoomSub">Bagikan kode atau link undangan. Bisa mulai dengan 1, 2, 3, atau 4 orang — kursi kosong otomatis diisi AI Bot!</div>
 
         <div class="room-code-banner">
           <div>
@@ -230,18 +291,114 @@
             <div class="room-code-big" id="displayRoomCode">-----</div>
           </div>
           <div class="room-code-actions">
-            <button class="icon-btn" id="btnCopyCode">📋 Salin Kode</button>
+            <button class="icon-btn" id="btnCopyCode">📋 Kode</button>
             <button class="icon-btn active" id="btnCopyLink">🔗 Salin Link</button>
+            <button class="icon-btn" id="btnCopyWA" title="Salin teks undangan untuk WhatsApp/Chat">💬 Undangan</button>
           </div>
         </div>
 
         <div class="seats-list" id="lobbySeatsList"></div>
 
+        <div class="lobby-inline-settings" id="lobbyHostSettings">
+          <div class="lis-item">
+            <span>AI Bot:</span>
+            <div class="seg-group" id="segDiffLobby">
+              <button class="seg-btn" data-val="easy">Santai</button>
+              <button class="seg-btn" data-val="normal">Standar</button>
+              <button class="seg-btn active" data-val="pro">Pro</button>
+            </div>
+          </div>
+          <div class="lis-item">
+            <span>Tempo:</span>
+            <div class="seg-group" id="segSpeedLobby">
+              <button class="seg-btn" data-val="fast">Cepat</button>
+              <button class="seg-btn active" data-val="normal">Normal</button>
+              <button class="seg-btn" data-val="slow">Santai</button>
+            </div>
+          </div>
+        </div>
+
         <div class="lobby-status-msg" id="lobbyRoomStatus"></div>
 
         <div class="modal-footer" style="justify-content:space-between">
-          <button class="btn btn-pass" id="btnLeaveRoom">← Keluar Ruangan</button>
+          <button class="btn btn-pass" id="btnLeaveRoom">← Keluar</button>
           <button class="btn btn-play" id="btnHostStartGame">🚀 Mulai Permainan!</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: INTERACTIVE 3-STEP VISUAL TUTORIAL -->
+  <div class="modal-backdrop" id="tutorialModal">
+    <div class="modal-card tutorial-card">
+      <div class="modal-title">
+        <span>🎓 Cara Main Capsa Banting</span>
+        <span class="badge-live" id="tutStepBadge">Langkah 1 / 3</span>
+      </div>
+
+      <!-- STEP 1 -->
+      <div class="tut-slide" id="tutSlide-1">
+        <div class="modal-sub">Tujuan utama: <strong>habiskan semua 13 kartu di tangan Anda lebih dulu dari lawan!</strong></div>
+        <div class="tut-visual-box">
+          <div class="tut-caption">Urutan Kartu dari Terlemah → Terkuat</div>
+          <div class="mini-card-row">
+            <div class="demo-card red"><span>3♦</span><small>Pembuka</small></div>
+            <span class="demo-arrow">→</span>
+            <div class="demo-card black"><span>10♣</span></div>
+            <span class="demo-arrow">→</span>
+            <div class="demo-card red"><span>A♥</span></div>
+            <span class="demo-arrow">→</span>
+            <div class="demo-card black gold"><span>2♠</span><small>Terkuat!</small></div>
+          </div>
+          <div class="tut-note">
+            <strong>Kembang:</strong> <span class="s-red">♦ Wajik</span> &lt; ♣ Keriting &lt; <span class="s-red">♥ Hati</span> &lt; ♠ Sekop.<br/>
+            Pada Ronde 1, siapa pun yang memegang <strong>3♦</strong> wajib jalan duluan dengan menyertakan 3♦.
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2 -->
+      <div class="tut-slide" id="tutSlide-2" style="display:none">
+        <div class="modal-sub">Anda harus mengeluarkan <strong>jumlah kartu yang sama</strong> dengan meja, tapi nilainya lebih tinggi!</div>
+        <div class="tut-visual-box">
+          <div class="tut-caption">Kombinasi yang Sah Dimainkan</div>
+          <div class="tut-combo-grid">
+            <div class="tut-combo-item"><strong>1 Kartu (Single)</strong><span>Contoh: K♠ kalahkan K♥</span></div>
+            <div class="tut-combo-item"><strong>2 Kartu (Pair)</strong><span>Contoh: 8♥ 8♠ kalahkan 8♦ 8♣</span></div>
+            <div class="tut-combo-item"><strong>3 Kartu (Tris)</strong><span>Contoh: J♦ J♣ J♠</span></div>
+            <div class="tut-combo-item"><strong>5 Kartu (Spesial)</strong><span>Straight &lt; Flush &lt; Full House &lt; 4-of-a-Kind &lt; Straight Flush</span></div>
+          </div>
+          <div class="tut-note">
+            💡 <strong>Bingung cari kombo?</strong> Gunakan tombol <strong>Pair / Tris / 5-Kartu</strong> atau tombol <strong>💡 Saran</strong> di bawah meja! Anda juga bisa ubah urutan ke <strong>Urut: Kombo</strong>.
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3 -->
+      <div class="tut-slide" id="tutSlide-3" style="display:none">
+        <div class="modal-sub">Kuasai 2 jurus rahasia Capsa Banting untuk menang besar:</div>
+        <div class="tut-visual-box">
+          <div class="tut-combo-grid" style="grid-template-columns:1fr">
+            <div class="tut-combo-item highlight">
+              <strong>✨ Kontrol Meja (Free Lead)</strong>
+              <span>Jika semua 3 lawan menekan <strong>Lewat</strong>, meja dibersihkan dan Anda bebas memulai kombinasi apa saja (Single, Pair, Tris, atau 5-Kartu)!</span>
+            </div>
+            <div class="tut-combo-item bom-item">
+              <strong>💥 BOM Kartu 2 (+50 Chip Instan!)</strong>
+              <span>Jika lawan banting <strong>Single 2</strong>, Anda bisa langsung meledakkannya dengan <strong>Four of a Kind (5 kartu)</strong> atau <strong>Straight Flush</strong>!</span>
+            </div>
+          </div>
+          <div class="tut-note">
+            ⚠️ Hati-hati menyisakan kartu <strong>2</strong> di akhir ronde (denda +25 chip/kartu) atau menyisakan ≥8 kartu (denda 2× hingga 4×!).
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="justify-content:space-between">
+        <button class="btn btn-pass" id="btnTutPrev">← Sebelumnya</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-pass" id="btnTutSkip">Tutup</button>
+          <button class="btn btn-play" id="btnTutNext">Lanjut →</button>
         </div>
       </div>
     </div>
@@ -277,10 +434,10 @@
   <div class="modal-backdrop" id="rulesModal">
     <div class="modal-card">
       <div class="modal-title">
-        <span>📖 Panduan Capsa Banting Pro</span>
+        <span>📖 Aturan Lengkap Capsa Banting Pro</span>
         <button class="icon-btn" id="btnCloseRules">✕</button>
       </div>
-      <div class="modal-sub">Aturan standar Capsa Banting Indonesia lengkap dengan Multiplayer 1–4 Pemain, Bom &amp; Penalti.</div>
+      <div class="modal-sub">Referensi lengkap nilai, kombinasi 5 kartu, BOM, Dragon, dan sistem skor.</div>
 
       <div class="rules-section">
         <h4>1. Urutan Nilai &amp; Kembang</h4>
@@ -305,7 +462,7 @@
       <div class="rules-section">
         <h4>3. Mekanik Spesial: BOM &amp; DRAGON</h4>
         <ul>
-          <li><strong>BOM KARTU 2:</strong> Jika lawan mengeluarkan <strong>Single 2</strong>, Anda bisa membantingnya dengan <strong>Four of a Kind (5 kartu)</strong> atau <strong>Straight Flush</strong>! Bonus langsung <strong>+50 chip</strong> dari pemilik kartu 2.</li>
+          <li><strong>BOM KARTU 2:</strong> Banting <strong>Single 2</strong> dengan <strong>Four of a Kind (5 kartu)</strong> atau <strong>Straight Flush</strong>! Bonus langsung <strong>+50 chip</strong> dari pemilik kartu 2.</li>
           <li><strong>DRAGON (NAGA):</strong> 13 kartu berurutan (<code>3</code>–<code>2</code>) langsung <strong>Menang Mutlak (3× Lipat)!</strong></li>
         </ul>
       </div>
@@ -315,7 +472,7 @@
         <ul>
           <li>Sisa <strong>1–7 kartu</strong>: 1× (10 chip/kartu) • <strong>8–9</strong>: 2× • <strong>10–12</strong>: 3× • <strong>13</strong>: 4× Babak Belur!</li>
           <li><strong>Penalti Pegang 2:</strong> Setiap kartu <code>2</code> tersisa menambah denda <strong>+25 chip</strong>.</li>
-          <li><strong>Multiplayer 1–4 Pemain:</strong> Kursi kosong otomatis diisi AI Bot. Jika pemain putus koneksi di tengah ronde, AI otomatis mengambil alih sementara agar permainan tetap lancar.</li>
+          <li><strong>Multiplayer 1–4 Pemain:</strong> Kursi kosong otomatis diisi AI Bot. Jika pemain putus koneksi di tengah ronde, AI otomatis mengambil alih sementara.</li>
         </ul>
       </div>
     </div>

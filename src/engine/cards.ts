@@ -350,3 +350,149 @@ export function getLegalMoves(hand: Card[], tableCombo: Combo | null, mustInclud
     return canBeat(c, tableCombo);
   });
 }
+
+export function getPlayableCardIds(hand: Card[], tableCombo: Combo | null, mustInclude3D: boolean): Set<number> {
+  const legal = getLegalMoves(hand, tableCombo, mustInclude3D);
+  const ids = new Set<number>();
+  for (const m of legal) {
+    for (const c of m.cards) ids.add(c.id);
+  }
+  return ids;
+}
+
+export interface SelectionFeedback {
+  valid: boolean;
+  isBom: boolean;
+  tone: 'neutral' | 'valid' | 'invalid' | 'bom' | 'warn';
+  message: string;
+}
+
+export function explainSelection(
+  selectedCards: Card[],
+  tableCombo: Combo | null,
+  mustInclude3D: boolean,
+  isMyTurn: boolean,
+  hasAnyLegalMove: boolean
+): SelectionFeedback {
+  if (!isMyTurn) {
+    return { valid: false, isBom: false, tone: 'neutral', message: 'Menunggu giliran lawan...' };
+  }
+
+  if (!hasAnyLegalMove) {
+    return {
+      valid: false,
+      isBom: false,
+      tone: 'warn',
+      message: 'Tidak ada kartu yang bisa mengalahkan meja — Klik "Lewat" (P)'
+    };
+  }
+
+  if (selectedCards.length === 0) {
+    if (mustInclude3D) {
+      return { valid: false, isBom: false, tone: 'neutral', message: 'Ronde 1: Pilih kombinasi yang menyertakan 3♦' };
+    }
+    if (!tableCombo) {
+      return { valid: false, isBom: false, tone: 'neutral', message: 'Kontrol Meja! Bebas main Single, Pair, Tris, atau 5-Kartu' };
+    }
+    if (tableCombo.type === 'single' && tableCombo.isTwoSingle) {
+      return {
+        valid: false,
+        isBom: false,
+        tone: 'neutral',
+        message: `Kalahkan ${tableCombo.name} dengan 2 lebih tinggi atau BOM (4-of-a-Kind / Straight Flush)!`
+      };
+    }
+    const typeHint =
+      tableCombo.type === 'single' ? '1 kartu lebih tinggi'
+      : tableCombo.type === 'pair' ? '2 kartu kembar (Pair) lebih tinggi'
+      : tableCombo.type === 'trips' ? '3 kartu kembar (Tris) lebih tinggi'
+      : 'kombinasi 5 kartu lebih kuat';
+    return { valid: false, isBom: false, tone: 'neutral', message: `Pilih ${typeHint} dari ${tableCombo.name}` };
+  }
+
+  const combo = evaluateCombo(selectedCards);
+  if (!combo) {
+    if (selectedCards.length === 2) {
+      return { valid: false, isBom: false, tone: 'invalid', message: '✗ 2 kartu harus berangka sama (Pair)' };
+    }
+    if (selectedCards.length === 3) {
+      return { valid: false, isBom: false, tone: 'invalid', message: '✗ 3 kartu harus berangka sama (Tris)' };
+    }
+    if (selectedCards.length === 4) {
+      return { valid: false, isBom: false, tone: 'invalid', message: '✗ 4 kartu tidak sah — tambahkan 1 kartu lagi untuk Four of a Kind (5 kartu)!' };
+    }
+    if (selectedCards.length === 5) {
+      return { valid: false, isBom: false, tone: 'invalid', message: '✗ 5 kartu harus Straight, Flush, Full House, 4-of-a-Kind, atau Straight Flush' };
+    }
+    return { valid: false, isBom: false, tone: 'invalid', message: `✗ Pilih 1, 2, 3, atau 5 kartu (saat ini ${selectedCards.length})` };
+  }
+
+  if (mustInclude3D && !combo.cards.some(c => c.id === 0)) {
+    return { valid: false, isBom: false, tone: 'invalid', message: `✗ ${combo.name} — Pembukaan wajib menyertakan 3♦!` };
+  }
+
+  if (!canBeat(combo, tableCombo)) {
+    if (tableCombo && combo.type !== tableCombo.type) {
+      const need = tableCombo.count === 1 ? 'Single (1)' : tableCombo.count === 2 ? 'Pair (2)' : tableCombo.count === 3 ? 'Tris (3)' : '5-Kartu';
+      return { valid: false, isBom: false, tone: 'invalid', message: `✗ Meja sedang ${need} — jumlah kartu harus cocok!` };
+    }
+    return { valid: false, isBom: false, tone: 'invalid', message: `✗ ${combo.name} masih lebih rendah dari ${tableCombo?.name}` };
+  }
+
+  const isBom = Boolean(tableCombo && tableCombo.type === 'single' && tableCombo.isTwoSingle && combo.isBomb);
+  if (isBom) {
+    return { valid: true, isBom: true, tone: 'bom', message: `💥 BOM SIAP! ${combo.name} (+50 Chip)` };
+  }
+
+  return { valid: true, isBom: false, tone: 'valid', message: `✓ Siap Banting: ${combo.name}` };
+}
+
+export interface GroupedCard {
+  card: Card;
+  groupTag?: string;
+}
+
+export function sortHandByCombos(hand: Card[]): GroupedCard[] {
+  const remaining = new Map(hand.map(c => [c.id, c]));
+  const result: GroupedCard[] = [];
+
+  // Pull strongest non-overlapping 5-card combos first
+  let safety = 0;
+  while (remaining.size >= 5 && safety++ < 3) {
+    const remList = Array.from(remaining.values());
+    const { fives } = generateAllCombos(remList);
+    if (fives.length === 0) break;
+    const bestFive = fives[fives.length - 1];
+    const shortTag = bestFive.fiveCat === 5 ? 'SF'
+      : bestFive.fiveCat === 4 ? '4K'
+      : bestFive.fiveCat === 3 ? 'FH'
+      : bestFive.fiveCat === 2 ? 'FL' : 'ST';
+    for (const c of bestFive.cards) {
+      result.push({ card: c, groupTag: shortTag });
+      remaining.delete(c.id);
+    }
+  }
+
+  // Pull trips & pairs
+  const byRank = new Map<number, Card[]>();
+  for (const c of Array.from(remaining.values()).sort((a, b) => a.id - b.id)) {
+    const arr = byRank.get(c.rank) || [];
+    arr.push(c);
+    byRank.set(c.rank, arr);
+  }
+  for (const [, cards] of byRank) {
+    if (cards.length === 3) {
+      cards.forEach(c => { result.push({ card: c, groupTag: 'TR' }); remaining.delete(c.id); });
+    } else if (cards.length === 2) {
+      cards.forEach(c => { result.push({ card: c, groupTag: 'PR' }); remaining.delete(c.id); });
+    }
+  }
+
+  // Remaining singles
+  Array.from(remaining.values())
+    .sort((a, b) => a.id - b.id)
+    .forEach(c => result.push({ card: c }));
+
+  return result;
+}
+

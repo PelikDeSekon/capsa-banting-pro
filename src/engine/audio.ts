@@ -54,6 +54,10 @@ class SoundEngine {
   emote() {
     this.tone(680, 0.07, 'sine', 0.08, 880);
   }
+  yourTurn() {
+    this.tone(587.33, 0.09, 'sine', 0.07);
+    setTimeout(() => this.tone(880, 0.13, 'sine', 0.08), 85);
+  }
   slam() {
     this.tone(130, 0.28, 'sawtooth', 0.22, 42);
     this.tone(90, 0.34, 'triangle', 0.28, 35);

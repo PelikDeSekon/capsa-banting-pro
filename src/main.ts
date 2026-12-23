@@ -4,12 +4,16 @@ import {
   Combo,
   RANKS,
   SUITS,
+  SUIT_COLORS,
   canBeat,
   createDeck,
   evaluateCombo,
+  explainSelection,
   getLegalMoves,
+  getPlayableCardIds,
   hasDragon,
-  shuffle
+  shuffle,
+  sortHandByCombos
 } from './engine/cards';
 import { AIPersona, chooseAIMove } from './engine/ai';
 import { AudioFX } from './engine/audio';
@@ -43,10 +47,10 @@ interface InternalPlayer {
   peerId: string | null;
 }
 
-const DEFAULT_BOTS: Array<{ name: string; avatar: string; persona: AIPersona; label: string }> = [
-  { name: 'Pak Budi', avatar: '👨🏽‍💼', persona: 'tactical', label: 'Taktis' },
-  { name: 'Siti', avatar: '👩🏽', persona: 'aggressive', label: 'Agresif' },
-  { name: 'Raka', avatar: '🕶️', persona: 'counter', label: 'Card Counter' }
+const DEFAULT_BOTS: Array<{ name: string; avatar: string; persona: AIPersona }> = [
+  { name: 'Pak Budi', avatar: '👨🏽‍💼', persona: 'tactical' },
+  { name: 'Siti', avatar: '👩🏽', persona: 'aggressive' },
+  { name: 'Raka', avatar: '🕶️', persona: 'counter' }
 ];
 
 const PERSONA_LABEL: Record<AIPersona, string> = {
@@ -69,11 +73,14 @@ let myProfile = { name: savedName, avatar: savedAvatar };
 let currentSnapshot: StateSnapshot | null = null;
 let selectedIds = new Set<number>();
 let hintedIds = new Set<number>();
-let sortMode: 'rank' | 'suit' = 'rank';
-let pickerCursor = { pair: 0, trips: 0, five: 0 };
+let sortMode: 'rank' | 'suit' | 'combo' = 'rank';
+let pickerCursor = { single: 0, pair: 0, trips: 0, five: 0 };
 let lastFxSeq = 0;
+let lastRenderedRound = 0;
+let wasMyTurn = false;
+let tutStep = 1;
 
-// Authoritative Host state (only used when solo or host)
+// Authoritative Host state
 const hostState = {
   phase: 'lobby' as 'lobby' | 'playing' | 'round_end',
   isOnline: false,
@@ -81,6 +88,7 @@ const hostState = {
   round: 1,
   turn: 0,
   tablePlay: null as TablePlay | null,
+  prevTablePlay: null as TablePlay | null,
   passCount: 0,
   mustInclude3D: true,
   lastWinner: null as number | null,
@@ -97,6 +105,14 @@ const hostState = {
   } as GameSettings,
   players: [] as InternalPlayer[]
 };
+
+function showToast(msg: string) {
+  const el = $('toastBanner') as HTMLElement & { _t?: number };
+  el.textContent = msg;
+  el.classList.add('show');
+  if (el._t) clearTimeout(el._t);
+  el._t = window.setTimeout(() => el.classList.remove('show'), 2200);
+}
 
 function makeBotForSeat(seat: number): InternalPlayer {
   const bot = DEFAULT_BOTS[(seat - 1 + 3) % 3];
@@ -168,6 +184,7 @@ function buildSnapshotForSeat(seat: number, fx?: FXEvent): StateSnapshot {
     round: hostState.round,
     turn: hostState.turn,
     tablePlay: hostState.tablePlay,
+    prevTablePlay: hostState.prevTablePlay,
     passCount: hostState.passCount,
     mustInclude3D: hostState.mustInclude3D,
     roundActive: hostState.roundActive,
@@ -186,7 +203,6 @@ function broadcastState(fx?: Omit<FXEvent, 'seq'>) {
     event = { ...fx, seq: hostState.fxSeq };
   }
 
-  // Send tailored anti-cheat snapshot to every connected guest
   if (hostState.isOnline) {
     for (const p of hostState.players) {
       if (!p.isBot && p.peerId && p.connected) {
@@ -196,7 +212,6 @@ function broadcastState(fx?: Omit<FXEvent, 'seq'>) {
     }
   }
 
-  // Apply Host's own snapshot
   applySnapshot(buildSnapshotForSeat(0, event));
 }
 
@@ -212,13 +227,14 @@ function hostStartRound() {
   const deck = shuffle(createDeck());
   hostState.phase = 'playing';
   hostState.tablePlay = null;
+  hostState.prevTablePlay = null;
   hostState.passCount = 0;
   hostState.playedCardIds.clear();
   hostState.roundActive = true;
   hostState.roundResult = null;
   selectedIds.clear();
   hintedIds.clear();
-  pickerCursor = { pair: 0, trips: 0, five: 0 };
+  pickerCursor = { single: 0, pair: 0, trips: 0, five: 0 };
 
   let holder3D = 0;
   for (let i = 0; i < 4; i++) {
@@ -259,7 +275,6 @@ function hostStartRound() {
 function hostScheduleNextIfBot() {
   if (!hostState.roundActive) return;
   const current = hostState.players[hostState.turn];
-  // Run AI if seat is a Bot OR a disconnected human (auto-pilot resilience!)
   if (!current.isBot && current.connected) return;
 
   const delayMap = { fast: 420, normal: 820, slow: 1250 };
@@ -282,11 +297,8 @@ function hostScheduleNextIfBot() {
       nextPlayerCardCount: hostState.players[nextIdx].hand.length
     });
 
-    if (move) {
-      hostExecutePlay(hostState.turn, move);
-    } else {
-      hostExecutePass(hostState.turn);
-    }
+    if (move) hostExecutePlay(hostState.turn, move);
+    else hostExecutePass(hostState.turn);
   }, delay);
 }
 
@@ -295,7 +307,6 @@ function hostExecutePlay(seat: number, combo: Combo) {
   const p = hostState.players[seat];
   const prevTable = hostState.tablePlay;
 
-  // Validate cards actually belong to player
   const handMap = new Map(p.hand.map(c => [c.id, c]));
   if (!combo.cards.every(c => handMap.has(c.id))) return;
   if (hostState.mustInclude3D && !combo.cards.some(c => c.id === 0)) return;
@@ -308,6 +319,7 @@ function hostExecutePlay(seat: number, combo: Combo) {
   combo.cards.forEach(c => hostState.playedCardIds.add(c.id));
 
   hostState.mustInclude3D = false;
+  hostState.prevTablePlay = prevTable;
   hostState.tablePlay = { combo, playerIdx: seat };
   hostState.passCount = 0;
   hostState.players.forEach(pl => (pl.passed = false));
@@ -368,6 +380,7 @@ function hostExecutePass(seat: number) {
   if (hostState.passCount >= 3 && hostState.tablePlay) {
     const owner = hostState.tablePlay.playerIdx;
     hostState.tablePlay = null;
+    hostState.prevTablePlay = null;
     hostState.passCount = 0;
     hostState.players.forEach(pl => (pl.passed = false));
     hostState.turn = owner;
@@ -464,7 +477,6 @@ function handleClientMessage(peerId: string, conn: DataConnection, msg: ClientMe
     const cleanName = (msg.name || 'Tamu').trim().slice(0, 16) || 'Tamu';
     const cleanAvatar = msg.avatar || '😎';
 
-    // Check reconnect to disconnected human seat with matching name
     const reconnectSeat = hostState.players.find(
       p => !p.isBot && !p.connected && p.name.toLowerCase() === cleanName.toLowerCase()
     );
@@ -517,10 +529,7 @@ function handleClientMessage(peerId: string, conn: DataConnection, msg: ClientMe
   } else if (msg.type === 'EMOTE') {
     const text = (msg.text || '').slice(0, 24);
     if (text) {
-      broadcastState({
-        sound: 'emote',
-        bubble: { seat: player.seat, text, cls: 'emote' }
-      });
+      broadcastState({ sound: 'emote', bubble: { seat: player.seat, text, cls: 'emote' } });
     }
   }
 }
@@ -544,12 +553,11 @@ function handleClientDisconnect(peerId: string) {
 }
 
 /* =========================================================
- * SNAPSHOT CONSUMER & UI RENDERING (Host & Guest Unified!)
+ * SNAPSHOT CONSUMER & UI RENDERING
  * ========================================================= */
 function applySnapshot(snap: StateSnapshot) {
   currentSnapshot = snap;
 
-  // Prune selectedIds that are no longer in myHand
   const myIds = new Set(snap.myHand.map(c => c.id));
   for (const id of Array.from(selectedIds)) {
     if (!myIds.has(id)) selectedIds.delete(id);
@@ -558,7 +566,13 @@ function applySnapshot(snap: StateSnapshot) {
     if (!myIds.has(id)) hintedIds.delete(id);
   }
 
-  // Trigger transient FX once per seq
+  // Gentle chime when turn newly arrives to you
+  const isNowMyTurn = snap.roundActive && snap.turn === snap.mySeat;
+  if (isNowMyTurn && !wasMyTurn) {
+    AudioFX.yourTurn();
+  }
+  wasMyTurn = isNowMyTurn;
+
   if (snap.fx && snap.fx.seq > lastFxSeq) {
     lastFxSeq = snap.fx.seq;
     if (snap.fx.sound === 'play') AudioFX.playCard();
@@ -571,16 +585,17 @@ function applySnapshot(snap: StateSnapshot) {
       else AudioFX.lose();
     }
 
-    if (snap.fx.callout) {
-      triggerDramatic(snap.fx.callout, Boolean(snap.fx.shake));
-    }
+    if (snap.fx.callout) triggerDramatic(snap.fx.callout, Boolean(snap.fx.shake));
     if (snap.fx.bubble) {
       const rel = (snap.fx.bubble.seat - snap.mySeat + 4) % 4;
       showBubbleRel(rel, snap.fx.bubble.text, snap.fx.bubble.cls);
     }
   }
 
-  renderFromSnapshot(snap);
+  const isFreshRoundDeal = snap.phase === 'playing' && snap.round !== lastRenderedRound && snap.myHand.length === 13;
+  if (isFreshRoundDeal) lastRenderedRound = snap.round;
+
+  renderFromSnapshot(snap, isFreshRoundDeal);
 }
 
 function showBubbleRel(relIdx: number, text: string, cls = '') {
@@ -589,7 +604,7 @@ function showBubbleRel(relIdx: number, text: string, cls = '') {
   el.textContent = text;
   el.className = `speech-bubble show ${relIdx === 0 ? 'my-bubble ' : ''}${cls}`;
   if (el._t) clearTimeout(el._t);
-  el._t = window.setTimeout(() => el.classList.remove('show'), 1900);
+  el._t = window.setTimeout(() => el.classList.remove('show'), 2000);
 }
 
 function triggerDramatic(text: string, shake: boolean) {
@@ -613,11 +628,15 @@ function getPlayerTitle(wins: number, chips: number): string {
   return 'Pemula';
 }
 
-function createCardEl(card: Card, interactive: boolean, must3D: boolean): HTMLElement {
+function createCardEl(
+  card: Card,
+  opts: { interactive?: boolean; must3D?: boolean; unplayable?: boolean; groupTag?: string; dealIndex?: number }
+): HTMLElement {
   const el = document.createElement('div');
   el.className = `card ${card.color} ${card.rank === 12 ? 'two-card' : ''}`;
   el.dataset.id = String(card.id);
   el.innerHTML = `
+    ${opts.groupTag ? `<span class="card-group-tag">${opts.groupTag}</span>` : ''}
     <div class="card-corner">
       <span class="card-rank">${RANKS[card.rank]}</span>
       <span class="card-suit-sm">${SUITS[card.suit]}</span>
@@ -628,27 +647,41 @@ function createCardEl(card: Card, interactive: boolean, must3D: boolean): HTMLEl
       <span class="card-suit-sm">${SUITS[card.suit]}</span>
     </div>
   `;
-  if (interactive) {
+  if (opts.dealIndex !== undefined) {
+    el.classList.add('deal-anim');
+    el.style.animationDelay = `${opts.dealIndex * 28}ms`;
+  }
+  if (opts.interactive) {
+    if (opts.unplayable) el.classList.add('unplayable');
     if (selectedIds.has(card.id)) el.classList.add('selected');
     if (hintedIds.has(card.id)) el.classList.add('hinted');
-    if (must3D && card.id === 0) el.classList.add('must-3d');
+    if (opts.must3D && card.id === 0) el.classList.add('must-3d');
     el.addEventListener('click', () => {
       if (!currentSnapshot || !currentSnapshot.roundActive) return;
       AudioFX.click();
       hintedIds.clear();
       if (selectedIds.has(card.id)) selectedIds.delete(card.id);
       else selectedIds.add(card.id);
-      renderHandAndControls(currentSnapshot);
+      renderHandAndControls(currentSnapshot, false);
     });
   }
   return el;
 }
 
-function renderFromSnapshot(snap: StateSnapshot) {
+function syncSegActive(groupId: string, val: string) {
+  const group = $(groupId);
+  if (!group) return;
+  group.querySelectorAll<HTMLButtonElement>('.seg-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.val === val);
+  });
+}
+
+function renderFromSnapshot(snap: StateSnapshot, dealAnim: boolean) {
   const me = snap.players[snap.mySeat];
   const isHost = snap.mySeat === 0;
+  const isMyTurn = snap.roundActive && snap.turn === snap.mySeat;
 
-  // Room badge
+  // Room badge & pills
   const roomPill = $('roomPill');
   if (snap.isOnline && snap.roomCode) {
     roomPill.style.display = 'inline-flex';
@@ -662,6 +695,13 @@ function renderFromSnapshot(snap: StateSnapshot) {
   $('diffPill').textContent = `AI: ${diffNames[snap.settings.difficulty]}`;
   $('rankPill').textContent = `Gelar: ${getPlayerTitle(me.wins, me.chips)}`;
 
+  // Sync settings pills
+  syncSegActive('segDiff', snap.settings.difficulty);
+  syncSegActive('segSpeed', snap.settings.speed);
+  syncSegActive('segStarter', snap.settings.starter);
+  syncSegActive('segDiffLobby', snap.settings.difficulty);
+  syncSegActive('segSpeedLobby', snap.settings.speed);
+
   // Lobby Modal visibility
   if (snap.phase === 'lobby' && snap.isOnline) {
     $('lobbyModal').classList.add('open');
@@ -672,7 +712,7 @@ function renderFromSnapshot(snap: StateSnapshot) {
     $('lobbyModal').classList.remove('open');
   }
 
-  // Relative Opponents (rel 1 = left, rel 2 = top, rel 3 = right)
+  // Relative Opponents
   for (let rel = 1; rel <= 3; rel++) {
     const absSeat = (snap.mySeat + rel) % 4;
     const p = snap.players[absSeat];
@@ -705,10 +745,14 @@ function renderFromSnapshot(snap: StateSnapshot) {
     }
   }
 
-  // Center banner
+  // Turn banner & dock spotlight
+  const banner = $('turnBanner');
+  banner.classList.toggle('my-turn-banner', isMyTurn);
+  $('playerDock').classList.toggle('my-turn', isMyTurn);
+
   if (!snap.roundActive) {
     $('turnText').textContent = snap.phase === 'lobby' ? 'Menunggu permainan dimulai...' : 'Ronde selesai';
-  } else if (snap.turn === snap.mySeat) {
+  } else if (isMyTurn) {
     $('turnText').textContent = snap.mustInclude3D
       ? 'Giliran Anda! Wajib sertakan 3♦'
       : snap.tablePlay
@@ -721,19 +765,45 @@ function renderFromSnapshot(snap: StateSnapshot) {
       : `Menunggu giliran ${activePl.name}...`;
   }
 
-  // Center table cards
+  // Pass progress indicator (3 dots)
+  const passEl = $('passProgress');
+  if (snap.tablePlay && snap.roundActive) {
+    passEl.style.display = 'inline-flex';
+    passEl.innerHTML = `<span>Lewat:</span>` + [0, 1, 2].map(i => `<span class="pass-dot ${i < snap.passCount ? 'filled' : ''}"></span>`).join('');
+  } else {
+    passEl.style.display = 'none';
+  }
+
+  // Center table cards + faded previous play ghost
+  const prevGhostEl = $('prevGhostCards');
   const playedCardsEl = $('playedCards');
   const playedMetaEl = $('playedMeta');
   const emptyHintEl = $('emptyHint');
+  const typeBadge = $('tableTypeBadge');
+
+  prevGhostEl.innerHTML = '';
   playedCardsEl.innerHTML = '';
+
+  if (snap.prevTablePlay && snap.tablePlay) {
+    snap.prevTablePlay.combo.cards.forEach(c => prevGhostEl.appendChild(createCardEl(c, {})));
+  }
 
   if (snap.tablePlay) {
     emptyHintEl.style.display = 'none';
-    snap.tablePlay.combo.cards.forEach(c => playedCardsEl.appendChild(createCardEl(c, false, false)));
+    typeBadge.style.display = 'block';
+    const tName =
+      snap.tablePlay.combo.type === 'single' ? (snap.tablePlay.combo.isTwoSingle ? 'SINGLE 2 (BISA DI-BOM!)' : 'SINGLE • 1 KARTU')
+      : snap.tablePlay.combo.type === 'pair' ? 'PAIR • 2 KARTU'
+      : snap.tablePlay.combo.type === 'trips' ? 'TRIS • 3 KARTU'
+      : 'KOMBINASI 5 KARTU';
+    typeBadge.textContent = tName;
+
+    snap.tablePlay.combo.cards.forEach(c => playedCardsEl.appendChild(createCardEl(c, {})));
     const ownerName = snap.players[snap.tablePlay.playerIdx].name;
     playedMetaEl.textContent = `${ownerName} • ${snap.tablePlay.combo.name}`;
   } else {
     emptyHintEl.style.display = 'block';
+    typeBadge.style.display = 'none';
     playedMetaEl.textContent = '';
   }
 
@@ -743,10 +813,9 @@ function renderFromSnapshot(snap: StateSnapshot) {
   $('count-rel-0').textContent = String(snap.myHand.length);
   $('wins-rel-0').textContent = String(me.wins);
 
-  renderHandAndControls(snap);
+  renderHandAndControls(snap, dealAnim);
   renderTrackerAndLogs(snap);
 
-  // Round Result Modal
   if (snap.phase === 'round_end' && snap.roundResult) {
     renderResultModal(snap.roundResult, isHost, snap.mySeat);
     $('resultModal').classList.add('open');
@@ -760,6 +829,7 @@ function renderLobbyRoomView(snap: StateSnapshot) {
   const humans = snap.players.filter(p => !p.isBot).length;
   $('lobbyHumanCount').textContent = `${humans} / 4 Pemain`;
   $('displayRoomCode').textContent = snap.roomCode || '-----';
+  $('lobbyHostSettings').style.display = isHost ? 'flex' : 'none';
 
   const list = $('lobbySeatsList');
   list.innerHTML = '';
@@ -811,68 +881,101 @@ function renderLobbyRoomView(snap: StateSnapshot) {
   }
 }
 
-function renderHandAndControls(snap: StateSnapshot) {
+function renderHandAndControls(snap: StateSnapshot, dealAnim: boolean) {
   const handEl = $('playerHand');
   handEl.innerHTML = '';
 
-  const myHand = snap.myHand.slice();
-  if (sortMode === 'suit') {
-    myHand.sort((a, b) => a.suit - b.suit || a.rank - b.rank);
-  } else {
-    myHand.sort((a, b) => a.id - b.id);
-  }
-
-  myHand.forEach(c => handEl.appendChild(createCardEl(c, true, snap.mustInclude3D)));
-
-  const selectedCards = myHand.filter(c => selectedIds.has(c.id));
-  const combo = evaluateCombo(selectedCards);
   const tableCombo = snap.tablePlay ? snap.tablePlay.combo : null;
   const isMyTurn = snap.roundActive && snap.turn === snap.mySeat;
+  const legal = isMyTurn ? getLegalMoves(snap.myHand, tableCombo, snap.mustInclude3D) : [];
+  const playableIds = isMyTurn ? getPlayableCardIds(snap.myHand, tableCombo, snap.mustInclude3D) : new Set<number>();
 
-  let validPlay = false;
-  let isBomTrigger = false;
-  const readout = $('selectionReadout');
-  readout.className = 'selection-readout';
-
-  if (selectedCards.length === 0) {
-    readout.textContent = isMyTurn
-      ? (snap.mustInclude3D ? 'Pilih kombinasi yang mengandung 3♦' : 'Pilih kartu untuk dimainkan')
-      : 'Menunggu giliran lawan...';
-  } else if (!combo) {
-    readout.classList.add('invalid');
-    readout.textContent = `✗ ${selectedCards.length} kartu bukan kombinasi sah`;
-  } else if (snap.mustInclude3D && !combo.cards.some(c => c.id === 0)) {
-    readout.classList.add('invalid');
-    readout.textContent = `✗ ${combo.name} — Wajib menyertakan 3♦!`;
-  } else if (!canBeat(combo, tableCombo)) {
-    readout.classList.add('invalid');
-    readout.textContent = `✗ ${combo.name} tidak bisa mengalahkan meja`;
+  let displayCards: Array<{ card: Card; groupTag?: string }>;
+  if (sortMode === 'combo') {
+    displayCards = sortHandByCombos(snap.myHand);
+  } else if (sortMode === 'suit') {
+    displayCards = snap.myHand
+      .slice()
+      .sort((a, b) => a.suit - b.suit || a.rank - b.rank)
+      .map(card => ({ card }));
   } else {
-    validPlay = true;
-    isBomTrigger = Boolean(tableCombo && tableCombo.type === 'single' && tableCombo.isTwoSingle && combo.isBomb);
-    readout.classList.add(isBomTrigger ? 'bom' : 'valid');
-    readout.textContent = isBomTrigger
-      ? `💥 BOM SIAP! ${combo.name} (+50 Chip)`
-      : `✓ ${combo.name}`;
+    displayCards = snap.myHand
+      .slice()
+      .sort((a, b) => a.id - b.id)
+      .map(card => ({ card }));
   }
 
-  const btnPlay = $<HTMLButtonElement>('btnPlay');
-  btnPlay.disabled = !(isMyTurn && validPlay);
-  btnPlay.classList.toggle('bom-mode', isBomTrigger);
-  btnPlay.textContent = isBomTrigger ? '💥 BOM!' : 'Banting!';
+  displayCards.forEach((item, idx) => {
+    const unplayable = isMyTurn && !playableIds.has(item.card.id);
+    handEl.appendChild(
+      createCardEl(item.card, {
+        interactive: true,
+        must3D: snap.mustInclude3D,
+        unplayable,
+        groupTag: item.groupTag,
+        dealIndex: dealAnim ? idx : undefined
+      })
+    );
+  });
 
-  $<HTMLButtonElement>('btnPass').disabled = !(isMyTurn && snap.tablePlay !== null);
+  const selectedCards = snap.myHand.filter(c => selectedIds.has(c.id));
+  const feedback = explainSelection(selectedCards, tableCombo, snap.mustInclude3D, isMyTurn, legal.length > 0);
+
+  const readout = $('selectionReadout');
+  readout.className = `selection-readout ${feedback.tone === 'neutral' ? '' : feedback.tone}`;
+  readout.textContent = feedback.message;
+
+  const btnPlay = $<HTMLButtonElement>('btnPlay');
+  btnPlay.disabled = !(isMyTurn && feedback.valid);
+  btnPlay.classList.toggle('bom-mode', feedback.isBom);
+  btnPlay.textContent = feedback.isBom ? '💥 BOM!' : 'Banting!';
+
+  const btnPass = $<HTMLButtonElement>('btnPass');
+  const canPass = isMyTurn && snap.tablePlay !== null;
+  btnPass.disabled = !canPass;
+  btnPass.classList.toggle('must-pass', canPass && legal.length === 0);
+
   $<HTMLButtonElement>('btnHint').disabled = !isMyTurn;
   $<HTMLButtonElement>('btnClear').disabled = selectedCards.length === 0;
 
-  const legal = isMyTurn ? getLegalMoves(snap.myHand, tableCombo, snap.mustInclude3D) : [];
-  $<HTMLButtonElement>('btnPickPair').disabled = !legal.some(m => m.type === 'pair');
-  $<HTMLButtonElement>('btnPickTrips').disabled = !legal.some(m => m.type === 'trips');
-  $<HTMLButtonElement>('btnPickFive').disabled = !legal.some(m => m.type === 'five');
+  // Quick Combo Pickers with live legal counts
+  const singleCnt = legal.filter(m => m.type === 'single').length;
+  const pairCnt = legal.filter(m => m.type === 'pair').length;
+  const tripsCnt = legal.filter(m => m.type === 'trips').length;
+  const fiveCnt = legal.filter(m => m.type === 'five').length;
+
+  const updatePicker = (id: string, label: string, cnt: number) => {
+    const b = $<HTMLButtonElement>(id);
+    b.disabled = cnt === 0;
+    b.classList.toggle('has-opt', cnt > 0);
+    b.textContent = cnt > 0 ? `${label} (${cnt})` : label;
+  };
+  updatePicker('btnPickSingle', 'Single', singleCnt);
+  updatePicker('btnPickPair', 'Pair', pairCnt);
+  updatePicker('btnPickTrips', 'Tris', tripsCnt);
+  updatePicker('btnPickFive', '5-Kartu', fiveCnt);
 }
 
 function renderTrackerAndLogs(snap: StateSnapshot) {
   const playedSet = new Set(snap.playedCardIds);
+
+  // Visual suit status for 2s (rank 12) and Aces (rank 11)
+  const renderKeyRow = (elId: string, rank: number) => {
+    const row = $(elId);
+    row.innerHTML = '';
+    for (let s = 3; s >= 0; s--) {
+      const id = rank * 4 + s;
+      const isOut = playedSet.has(id);
+      const chip = document.createElement('div');
+      chip.className = `hc-chip ${SUIT_COLORS[s]} ${isOut ? 'out' : ''}`;
+      chip.textContent = `${RANKS[rank]}${SUITS[s]}`;
+      chip.title = isOut ? 'Sudah keluar ke meja' : 'Masih belum dimainkan';
+      row.appendChild(chip);
+    }
+  };
+  renderKeyRow('keyTwosRow', 12);
+  renderKeyRow('keyAcesRow', 11);
+
   const grid = $('trackerGrid');
   grid.innerHTML = '';
   for (let r = 12; r >= 0; r--) {
@@ -931,8 +1034,50 @@ function renderResultModal(res: RoundResult, isHost: boolean, mySeat: number) {
 }
 
 /* =========================================================
- * USER ACTIONS (Unified for Solo / Host / Guest)
+ * USER ACTIONS & INTERACTIVE TUTORIAL
  * ========================================================= */
+function renderTutorialStep() {
+  $('tutStepBadge').textContent = `Langkah ${tutStep} / 3`;
+  for (let i = 1; i <= 3; i++) {
+    $(`tutSlide-${i}`).style.display = i === tutStep ? 'block' : 'none';
+  }
+  $<HTMLButtonElement>('btnTutPrev').disabled = tutStep === 1;
+  $('btnTutNext').textContent = tutStep === 3 ? 'Mengerti, Mulai Main! ✓' : 'Lanjut →';
+}
+
+function openTutorial() {
+  tutStep = 1;
+  renderTutorialStep();
+  $('tutorialModal').classList.add('open');
+}
+
+$('btnTutorial').addEventListener('click', openTutorial);
+$('btnOpenTutFromHome').addEventListener('click', openTutorial);
+$('btnTutPrev').addEventListener('click', () => {
+  if (tutStep > 1) { tutStep--; renderTutorialStep(); }
+});
+$('btnTutNext').addEventListener('click', () => {
+  if (tutStep < 3) { tutStep++; renderTutorialStep(); }
+  else {
+    localStorage.setItem('cb_tut_seen', '1');
+    $('tutorialModal').classList.remove('open');
+  }
+});
+$('btnTutSkip').addEventListener('click', () => {
+  localStorage.setItem('cb_tut_seen', '1');
+  $('tutorialModal').classList.remove('open');
+});
+
+// Floating Cheat Sheet
+$('btnCheatSheet').addEventListener('click', () => {
+  const open = $('cheatPopover').classList.toggle('open');
+  $('btnCheatSheet').classList.toggle('active', open);
+});
+$('btnCloseCheat').addEventListener('click', () => {
+  $('cheatPopover').classList.remove('open');
+  $('btnCheatSheet').classList.remove('active');
+});
+
 function syncProfileFromInputs() {
   const input = $<HTMLInputElement>('inputNickname');
   myProfile.name = input.value.trim().slice(0, 16) || 'Pemain';
@@ -954,12 +1099,13 @@ function leaveToHomeMenu() {
   hostState.phase = 'lobby';
   hostState.roundActive = false;
   currentSnapshot = null;
+  lastRenderedRound = 0;
+  wasMyTurn = false;
   $('resultModal').classList.remove('open');
   $('lobbyModal').classList.add('open');
   $('lobbyHomeView').style.display = 'block';
   $('lobbyRoomView').style.display = 'none';
   setLobbyError('');
-  // Clean ?room query param
   const url = new URL(window.location.href);
   if (url.searchParams.has('room')) {
     url.searchParams.delete('room');
@@ -967,7 +1113,6 @@ function leaveToHomeMenu() {
   }
 }
 
-// Start Solo
 $('btnStartSolo').addEventListener('click', () => {
   syncProfileFromInputs();
   peerManager.destroy();
@@ -976,11 +1121,11 @@ $('btnStartSolo').addEventListener('click', () => {
   hostState.round = 1;
   hostState.lastWinner = null;
   hostState.logs = [];
+  lastRenderedRound = 0;
   initHostPlayers();
   hostStartRound();
 });
 
-// Create Online Room
 $('btnCreateRoom').addEventListener('click', () => {
   syncProfileFromInputs();
   setLobbyError('Membuka ruangan online...', true);
@@ -989,24 +1134,22 @@ $('btnCreateRoom').addEventListener('click', () => {
   hostState.round = 1;
   hostState.lastWinner = null;
   hostState.logs = [];
+  lastRenderedRound = 0;
   initHostPlayers();
 
   peerManager.startHost({
-    onReady: (code) => {
+    onReady: code => {
       hostState.roomCode = code;
       setLobbyError('');
       AudioFX.join();
       broadcastState();
     },
-    onError: (msg) => {
-      setLobbyError(msg);
-    },
+    onError: msg => setLobbyError(msg),
     onClientMessage: handleClientMessage,
     onClientDisconnect: handleClientDisconnect
   });
 });
 
-// Join Online Room
 $('btnJoinRoom').addEventListener('click', () => {
   syncProfileFromInputs();
   const code = $<HTMLInputElement>('inputRoomCode').value.trim().toUpperCase();
@@ -1017,9 +1160,7 @@ $('btnJoinRoom').addEventListener('click', () => {
   setLobbyError(`Menghubungkan ke ruangan ${code}...`, true);
 
   peerManager.joinRoom(code, myProfile.name, myProfile.avatar, {
-    onConnected: () => {
-      setLobbyError('Terhubung! Menunggu kursi dari Host...', true);
-    },
+    onConnected: () => setLobbyError('Terhubung! Menunggu kursi dari Host...', true),
     onMessage: (msg: HostMessage) => {
       if (msg.type === 'WELCOME') {
         setLobbyError('');
@@ -1033,17 +1174,14 @@ $('btnJoinRoom').addEventListener('click', () => {
         setLobbyError(msg.reason);
       }
     },
-    onDisconnect: (reason) => {
+    onDisconnect: reason => {
       leaveToHomeMenu();
       setLobbyError(reason);
     },
-    onError: (err) => {
-      setLobbyError(err);
-    }
+    onError: err => setLobbyError(err)
   });
 });
 
-// Lobby buttons
 $('btnHostStartGame').addEventListener('click', () => {
   if (peerManager.role !== 'host') return;
   hostStartRound();
@@ -1051,29 +1189,34 @@ $('btnHostStartGame').addEventListener('click', () => {
 
 $('btnLeaveRoom').addEventListener('click', () => leaveToHomeMenu());
 
-function copyInviteLink() {
-  const code = currentSnapshot?.roomCode || hostState.roomCode;
-  if (!code) return;
-  const link = `${window.location.origin}${window.location.pathname}?room=${code}`;
-  navigator.clipboard?.writeText(link).catch(() => {});
-  triggerDramatic('🔗 LINK UNDANGAN DISALIN!', false);
+function getInviteUrl(): string {
+  const code = currentSnapshot?.roomCode || hostState.roomCode || '';
+  return `${window.location.origin}${window.location.pathname}?room=${code}`;
 }
 
 $('btnCopyCode').addEventListener('click', () => {
   const code = currentSnapshot?.roomCode || hostState.roomCode;
   if (!code) return;
   navigator.clipboard?.writeText(code).catch(() => {});
-  $('btnCopyCode').textContent = '✓ Tersalin!';
-  setTimeout(() => ($('btnCopyCode').textContent = '📋 Salin Kode'), 1500);
+  showToast(`📋 Kode ruangan "${code}" disalin!`);
 });
 
 $('btnCopyLink').addEventListener('click', () => {
-  copyInviteLink();
-  $('btnCopyLink').textContent = '✓ Link Tersalin!';
-  setTimeout(() => ($('btnCopyLink').textContent = '🔗 Salin Link'), 1500);
+  navigator.clipboard?.writeText(getInviteUrl()).catch(() => {});
+  showToast('🔗 Link undangan berhasil disalin!');
 });
 
-$('roomPill').addEventListener('click', copyInviteLink);
+$('btnCopyWA').addEventListener('click', () => {
+  const code = currentSnapshot?.roomCode || hostState.roomCode || '';
+  const text = `Yuk main Capsa Banting Pro bareng! ♠️🔥\nKode Ruangan: *${code}*\nLangsung gabung lewat link ini:\n${getInviteUrl()}`;
+  navigator.clipboard?.writeText(text).catch(() => {});
+  showToast('💬 Teks undangan siap ditempel ke WhatsApp/Chat!');
+});
+
+$('roomPill').addEventListener('click', () => {
+  navigator.clipboard?.writeText(getInviteUrl()).catch(() => {});
+  showToast('🔗 Link undangan disalin — bagikan ke teman!');
+});
 
 // Gameplay buttons
 $('btnPlay').addEventListener('click', () => {
@@ -1109,17 +1252,18 @@ $('btnPass').addEventListener('click', () => {
 $('btnClear').addEventListener('click', () => {
   selectedIds.clear();
   hintedIds.clear();
-  if (currentSnapshot) renderHandAndControls(currentSnapshot);
+  if (currentSnapshot) renderHandAndControls(currentSnapshot, false);
 });
 
 $('btnSort').addEventListener('click', () => {
-  sortMode = sortMode === 'rank' ? 'suit' : 'rank';
-  $('btnSort').textContent = sortMode === 'rank' ? '⇅ Urut: Nilai' : '⇅ Urut: Kembang';
+  sortMode = sortMode === 'rank' ? 'suit' : sortMode === 'suit' ? 'combo' : 'rank';
+  const labels = { rank: '⇅ Urut: Nilai', suit: '⇅ Urut: Kembang', combo: '⇅ Urut: Kombo' };
+  $('btnSort').textContent = labels[sortMode];
   AudioFX.click();
-  if (currentSnapshot) renderHandAndControls(currentSnapshot);
+  if (currentSnapshot) renderHandAndControls(currentSnapshot, false);
 });
 
-function pickQuickCombo(type: 'pair' | 'trips' | 'five') {
+function pickQuickCombo(type: 'single' | 'pair' | 'trips' | 'five') {
   if (!currentSnapshot || !currentSnapshot.roundActive || currentSnapshot.turn !== currentSnapshot.mySeat) return;
   const tableCombo = currentSnapshot.tablePlay ? currentSnapshot.tablePlay.combo : null;
   const legal = getLegalMoves(currentSnapshot.myHand, tableCombo, currentSnapshot.mustInclude3D).filter(m => m.type === type);
@@ -1129,9 +1273,10 @@ function pickQuickCombo(type: 'pair' | 'trips' | 'five') {
   selectedIds = new Set(legal[idx].cards.map(c => c.id));
   hintedIds.clear();
   AudioFX.click();
-  renderHandAndControls(currentSnapshot);
+  renderHandAndControls(currentSnapshot, false);
 }
 
+$('btnPickSingle').addEventListener('click', () => pickQuickCombo('single'));
 $('btnPickPair').addEventListener('click', () => pickQuickCombo('pair'));
 $('btnPickTrips').addEventListener('click', () => pickQuickCombo('trips'));
 $('btnPickFive').addEventListener('click', () => pickQuickCombo('five'));
@@ -1153,14 +1298,14 @@ $('btnHint').addEventListener('click', () => {
   if (!rec) {
     selectedIds.clear();
     hintedIds.clear();
-    renderHandAndControls(currentSnapshot);
+    renderHandAndControls(currentSnapshot, false);
     const readout = $('selectionReadout');
-    readout.className = 'selection-readout';
-    readout.textContent = '💡 Saran: Sebaiknya LEWAT untuk simpan kartu kuat.';
+    readout.className = 'selection-readout warn';
+    readout.textContent = '💡 Saran Taktis: Sebaiknya LEWAT untuk simpan kartu kuat.';
   } else {
     selectedIds = new Set(rec.cards.map(c => c.id));
     hintedIds = new Set(rec.cards.map(c => c.id));
-    renderHandAndControls(currentSnapshot);
+    renderHandAndControls(currentSnapshot, false);
   }
 });
 
@@ -1178,7 +1323,6 @@ document.querySelectorAll<HTMLButtonElement>('.emote-btn').forEach(btn => {
 });
 
 // Avatar picker
-$('inputNickname').setAttribute('value', myProfile.name);
 $<HTMLInputElement>('inputNickname').value = myProfile.name;
 document.querySelectorAll<HTMLButtonElement>('.av-opt').forEach(btn => {
   btn.classList.toggle('active', btn.dataset.av === myProfile.avatar);
@@ -1238,12 +1382,12 @@ $('btnSound').addEventListener('click', () => {
 
 function bindSeg<K extends keyof GameSettings>(groupId: string, key: K) {
   const group = $(groupId);
+  if (!group) return;
   group.querySelectorAll<HTMLButtonElement>('.seg-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       if (peerManager.role === 'guest') return;
-      group.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
       hostState.settings[key] = btn.dataset.val as GameSettings[K];
+      syncSegActive(groupId, btn.dataset.val || '');
       if (currentSnapshot) broadcastState();
     });
   });
@@ -1251,11 +1395,16 @@ function bindSeg<K extends keyof GameSettings>(groupId: string, key: K) {
 bindSeg('segDiff', 'difficulty');
 bindSeg('segSpeed', 'speed');
 bindSeg('segStarter', 'starter');
+bindSeg('segDiffLobby', 'difficulty');
+bindSeg('segSpeedLobby', 'speed');
 
 $('btnRestartRound').addEventListener('click', () => {
   if (peerManager.role === 'guest') return;
   $('settingsModal').classList.remove('open');
-  if (currentSnapshot) hostStartRound();
+  if (currentSnapshot) {
+    lastRenderedRound = 0;
+    hostStartRound();
+  }
 });
 
 $('btnNextRound').addEventListener('click', () => {
@@ -1274,7 +1423,7 @@ $('btnBackToLobby').addEventListener('click', () => {
   }
 });
 
-['rulesModal', 'settingsModal'].forEach(id => {
+['rulesModal', 'settingsModal', 'tutorialModal'].forEach(id => {
   $(id).addEventListener('click', e => {
     if (e.target === $(id)) $(id).classList.remove('open');
   });
@@ -1282,7 +1431,7 @@ $('btnBackToLobby').addEventListener('click', () => {
 
 window.addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-  if ($('lobbyModal').classList.contains('open')) return;
+  if ($('lobbyModal').classList.contains('open') || $('tutorialModal').classList.contains('open')) return;
   if (e.key === 'Enter') $('btnPlay').click();
   else if (e.key.toLowerCase() === 'p') $('btnPass').click();
   else if (e.key.toLowerCase() === 'h') $('btnHint').click();
