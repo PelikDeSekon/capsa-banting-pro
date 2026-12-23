@@ -58,6 +58,10 @@ class SoundEngine {
     this.tone(587.33, 0.09, 'sine', 0.07);
     setTimeout(() => this.tone(880, 0.13, 'sine', 0.08), 85);
   }
+  coin() {
+    this.tone(987.77, 0.08, 'sine', 0.1);
+    setTimeout(() => this.tone(1318.51, 0.16, 'triangle', 0.12), 75);
+  }
   slam() {
     this.tone(130, 0.28, 'sawtooth', 0.22, 42);
     this.tone(90, 0.34, 'triangle', 0.28, 35);

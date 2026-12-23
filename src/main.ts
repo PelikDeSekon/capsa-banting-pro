@@ -19,6 +19,13 @@ import { AIPersona, chooseAIMove } from './engine/ai';
 import { AudioFX } from './engine/audio';
 import { PeerManager } from './net/multiplayer';
 import {
+  CARD_DECKS,
+  TABLE_THEMES,
+  accountManager,
+  getLevelFromXp,
+  getRankTitle
+} from './services/account';
+import {
   ClientMessage,
   FXEvent,
   GameSettings,
@@ -64,10 +71,9 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 const peerManager = new PeerManager();
 
-// User profile persisted locally
-const savedName = localStorage.getItem('cb_nickname') || 'Pemain';
-const savedAvatar = localStorage.getItem('cb_avatar') || '😎';
-let myProfile = { name: savedName, avatar: savedAvatar };
+// User profile backed by AccountManager
+const initialUser = accountManager.getUser();
+let myProfile = { name: initialUser.username, avatar: initialUser.avatar };
 
 // Local UI state (used by both Host & Guest)
 let currentSnapshot: StateSnapshot | null = null;
@@ -77,8 +83,12 @@ let sortMode: 'rank' | 'suit' | 'combo' = 'rank';
 let pickerCursor = { single: 0, pair: 0, trips: 0, five: 0 };
 let lastFxSeq = 0;
 let lastRenderedRound = 0;
+let lastRewardedRoundKey = '';
 let wasMyTurn = false;
 let tutStep = 1;
+let authMode: 'login' | 'register' = 'login';
+let authSelectedAvatar = initialUser.avatar || '😎';
+let shopTab: 'tables' | 'decks' = 'tables';
 
 // Authoritative Host state
 const hostState = {
@@ -589,11 +599,35 @@ function applySnapshot(snap: StateSnapshot) {
     if (snap.fx.bubble) {
       const rel = (snap.fx.bubble.seat - snap.mySeat + 4) % 4;
       showBubbleRel(rel, snap.fx.bubble.text, snap.fx.bubble.cls);
+      // Award persistent BOM bonus coins if WE landed the BOM!
+      if (snap.fx.bubble.cls === 'bom' && snap.fx.bubble.text.includes('BOM') && snap.fx.bubble.seat === snap.mySeat) {
+        accountManager.recordBombBonus();
+        syncAccountUI();
+        showToast('💥 BOM Bonus: +75 🪙 Koin & +30 XP tersimpan!');
+      }
     }
   }
 
   const isFreshRoundDeal = snap.phase === 'playing' && snap.round !== lastRenderedRound && snap.myHand.length === 13;
   if (isFreshRoundDeal) lastRenderedRound = snap.round;
+
+  // Record persistent coin & XP reward once when round finishes
+  if (snap.phase === 'round_end' && snap.roundResult) {
+    const rKey = `${snap.round}-${snap.roundResult.winnerSeat}-${snap.roundResult.totalWon}-${snap.isOnline ? snap.roomCode : 'solo'}`;
+    if (rKey !== lastRewardedRoundKey) {
+      lastRewardedRoundKey = rKey;
+      const myRow = snap.roundResult.rows.find(r => r.seat === snap.mySeat);
+      const reward = accountManager.recordRoundResult({
+        won: snap.roundResult.winnerSeat === snap.mySeat,
+        isDragon: snap.roundResult.isDragon,
+        chipDelta: myRow ? Math.max(0, myRow.delta) : 0
+      });
+      syncAccountUI();
+      const rewardEl = $('resRewardStrip');
+      rewardEl.style.display = 'block';
+      rewardEl.textContent = `🪙 +${reward.coinReward} Koin • ⭐ +${reward.xpReward} XP • 💾 Progress Otomatis Tersimpan!`;
+    }
+  }
 
   renderFromSnapshot(snap, isFreshRoundDeal);
 }
@@ -693,7 +727,6 @@ function renderFromSnapshot(snap: StateSnapshot, dealAnim: boolean) {
   $('roundPill').textContent = `Ronde ${snap.round}`;
   const diffNames = { easy: 'Santai', normal: 'Standar', pro: 'Pro' };
   $('diffPill').textContent = `AI: ${diffNames[snap.settings.difficulty]}`;
-  $('rankPill').textContent = `Gelar: ${getPlayerTitle(me.wins, me.chips)}`;
 
   // Sync settings pills
   syncSegActive('segDiff', snap.settings.difficulty);
@@ -1079,10 +1112,16 @@ $('btnCloseCheat').addEventListener('click', () => {
 });
 
 function syncProfileFromInputs() {
-  const input = $<HTMLInputElement>('inputNickname');
-  myProfile.name = input.value.trim().slice(0, 16) || 'Pemain';
-  localStorage.setItem('cb_nickname', myProfile.name);
-  localStorage.setItem('cb_avatar', myProfile.avatar);
+  const user = accountManager.getUser();
+  if (user.isGuest) {
+    const input = $<HTMLInputElement>('inputNickname');
+    myProfile.name = input.value.trim().slice(0, 16) || 'Tamu';
+    accountManager.updateGuestIdentity(myProfile.name, myProfile.avatar);
+  } else {
+    myProfile.name = user.username;
+    myProfile.avatar = user.avatar;
+  }
+  syncAccountUI();
 }
 
 function setLobbyError(msg: string, isOk = false) {
@@ -1322,14 +1361,16 @@ document.querySelectorAll<HTMLButtonElement>('.emote-btn').forEach(btn => {
   });
 });
 
-// Avatar picker
+// Lobby Avatar picker (scoped to #avatarPicker)
 $<HTMLInputElement>('inputNickname').value = myProfile.name;
-document.querySelectorAll<HTMLButtonElement>('.av-opt').forEach(btn => {
+$('avatarPicker').querySelectorAll<HTMLButtonElement>('.av-opt').forEach(btn => {
   btn.classList.toggle('active', btn.dataset.av === myProfile.avatar);
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.av-opt').forEach(b => b.classList.remove('active'));
+    $('avatarPicker').querySelectorAll('.av-opt').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     myProfile.avatar = btn.dataset.av || '😎';
+    accountManager.updateGuestIdentity(myProfile.name, myProfile.avatar);
+    syncAccountUI();
     AudioFX.click();
   });
 });
@@ -1423,7 +1464,7 @@ $('btnBackToLobby').addEventListener('click', () => {
   }
 });
 
-['rulesModal', 'settingsModal', 'tutorialModal'].forEach(id => {
+['rulesModal', 'settingsModal', 'tutorialModal', 'authModal', 'shopModal'].forEach(id => {
   $(id).addEventListener('click', e => {
     if (e.target === $(id)) $(id).classList.remove('open');
   });
@@ -1431,13 +1472,303 @@ $('btnBackToLobby').addEventListener('click', () => {
 
 window.addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-  if ($('lobbyModal').classList.contains('open') || $('tutorialModal').classList.contains('open')) return;
+  if (
+    $('lobbyModal').classList.contains('open') ||
+    $('tutorialModal').classList.contains('open') ||
+    $('authModal').classList.contains('open') ||
+    $('shopModal').classList.contains('open')
+  ) return;
   if (e.key === 'Enter') $('btnPlay').click();
   else if (e.key.toLowerCase() === 'p') $('btnPass').click();
   else if (e.key.toLowerCase() === 'h') $('btnHint').click();
   else if (e.key.toLowerCase() === 'c') $('btnClear').click();
   else if (e.key.toLowerCase() === 's') $('btnSort').click();
 });
+
+/* =========================================================
+ * ACCOUNT, AUTH, SAVE PROGRESS & COSMETIC SHOP CONTROLLER
+ * ========================================================= */
+function applyActiveCosmetics() {
+  const user = accountManager.getUser();
+  const shell = $('appShell');
+  shell.setAttribute('data-table', user.progress.activeTable || 'emerald');
+  shell.setAttribute('data-deck', user.progress.activeDeck || 'classic');
+}
+
+function syncAccountUI() {
+  const user = accountManager.getUser();
+  const p = user.progress;
+  const lvl = getLevelFromXp(p.xp);
+  const title = getRankTitle(p.wins, p.coins);
+
+  myProfile = { name: user.username, avatar: user.avatar };
+  applyActiveCosmetics();
+
+  // Top bar wallet & account button
+  $('walletCoins').textContent = p.coins.toLocaleString('id-ID');
+  $('shopCoins').textContent = p.coins.toLocaleString('id-ID');
+
+  const canDaily = accountManager.canClaimDailyBonus();
+  $('btnDailyBonusTop').style.display = canDaily ? 'inline-flex' : 'none';
+
+  const accBtn = $('btnOpenAccount');
+  if (user.isGuest) {
+    accBtn.textContent = '👤 Masuk';
+  } else {
+    accBtn.textContent = `${user.avatar} ${user.username} (Lv.${lvl.level})`;
+  }
+
+  // Lobby Account Strip
+  $('lasAvatar').textContent = user.avatar;
+  if (user.isGuest) {
+    $('lasName').textContent = `Mode Tamu (${user.username})`;
+    $('lasMeta').textContent = `🪙 ${p.coins.toLocaleString('id-ID')} Koin • Buat akun untuk +500 🪙 & simpan permanen!`;
+    $('btnLobbyAuth').textContent = '👤 Login / Daftar';
+    $('guestProfileBox').style.display = 'flex';
+    $<HTMLInputElement>('inputNickname').value = user.username;
+  } else {
+    $('lasName').textContent = `${user.username} • Lv.${lvl.level} (${title})`;
+    $('lasMeta').textContent = `🪙 ${p.coins.toLocaleString('id-ID')} Koin • Menang ${p.wins}/${p.gamesPlayed} • 💾 Tersimpan`;
+    $('btnLobbyAuth').textContent = '👤 Profil & Save';
+    $('guestProfileBox').style.display = 'none';
+  }
+
+  // Profile modal stats
+  $('profAvatar').textContent = user.avatar;
+  $('profName').textContent = user.username;
+  $('profLevel').textContent = `Lv. ${lvl.level}`;
+  $('profRankTitle').textContent = `Gelar: ${title}`;
+  $('profXpFill').style.width = `${Math.min(100, Math.round((lvl.currentXp / lvl.nextLevelXp) * 100))}%`;
+  $('profXpLabel').textContent = `${lvl.currentXp} / ${lvl.nextLevelXp} XP menuju Lv. ${lvl.level + 1}`;
+  $('profCoins').textContent = `🪙 ${p.coins.toLocaleString('id-ID')}`;
+
+  $('stGames').textContent = String(p.gamesPlayed);
+  $('stWins').textContent = String(p.wins);
+  $('stRate').textContent = p.gamesPlayed > 0 ? `${Math.round((p.wins / p.gamesPlayed) * 100)}%` : '0%';
+  $('stStreak').textContent = String(p.bestStreak);
+  $('stBombs').textContent = String(p.bombsLanded);
+  $('stItems').textContent = `${p.ownedTables.length + p.ownedDecks.length}/${TABLE_THEMES.length + CARD_DECKS.length}`;
+
+  const dailyBtn = $<HTMLButtonElement>('btnClaimDailyProfile');
+  if (canDaily) {
+    dailyBtn.disabled = false;
+    dailyBtn.textContent = 'Klaim +250 🪙';
+    $('dailyBonusDesc').textContent = 'Bonus harian siap diklaim sekarang!';
+  } else {
+    dailyBtn.disabled = true;
+    dailyBtn.textContent = '✓ Sudah Diklaim';
+    $('dailyBonusDesc').textContent = 'Kembali lagi besok untuk +250 Koin gratis.';
+  }
+}
+
+function setAuthTab(mode: 'login' | 'register') {
+  authMode = mode;
+  $('tabLogin').classList.toggle('active', mode === 'login');
+  $('tabRegister').classList.toggle('active', mode === 'register');
+  $('authAvatarGroup').style.display = mode === 'register' ? 'flex' : 'none';
+  $('btnAuthSubmit').textContent = mode === 'login' ? '🔑 Masuk ke Akun' : '✨ Buat Akun (+500 🪙 Bonus)';
+  $('authMsg').textContent = '';
+}
+
+function openAuthModal() {
+  const user = accountManager.getUser();
+  syncAccountUI();
+  if (user.isGuest) {
+    $('authGuestView').style.display = 'block';
+    $('authProfileView').style.display = 'none';
+    setAuthTab(authMode);
+  } else {
+    $('authGuestView').style.display = 'none';
+    $('authProfileView').style.display = 'block';
+    $('saveCodeMsg').textContent = '';
+  }
+  $('authModal').classList.add('open');
+}
+
+$('btnOpenAccount').addEventListener('click', openAuthModal);
+$('btnLobbyAuth').addEventListener('click', openAuthModal);
+$('btnCloseAuth').addEventListener('click', () => $('authModal').classList.remove('open'));
+$('btnCloseProfile').addEventListener('click', () => $('authModal').classList.remove('open'));
+
+$('tabLogin').addEventListener('click', () => setAuthTab('login'));
+$('tabRegister').addEventListener('click', () => setAuthTab('register'));
+
+$('authAvatarPicker').querySelectorAll<HTMLButtonElement>('.av-opt').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $('authAvatarPicker').querySelectorAll('.av-opt').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    authSelectedAvatar = btn.dataset.av || '😎';
+    AudioFX.click();
+  });
+});
+
+$('authForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const username = $<HTMLInputElement>('authUsername').value;
+  const password = $<HTMLInputElement>('authPassword').value;
+  const msgEl = $('authMsg');
+
+  const res =
+    authMode === 'login'
+      ? await accountManager.login(username, password)
+      : await accountManager.register(username, password, authSelectedAvatar, true);
+
+  if (!res.ok) {
+    msgEl.className = 'lobby-status-msg';
+    msgEl.textContent = res.error || 'Gagal memproses akun.';
+    return;
+  }
+
+  $<HTMLInputElement>('authPassword').value = '';
+  AudioFX.coin();
+  syncAccountUI();
+  openAuthModal(); // switches to Profile view
+  showToast(authMode === 'register' ? '🎉 Akun berhasil dibuat! Bonus +500 🪙 diterima!' : `👋 Selamat datang kembali, ${accountManager.getUser().username}!`);
+});
+
+$('btnLogout').addEventListener('click', () => {
+  accountManager.logoutToGuest();
+  syncAccountUI();
+  openAuthModal();
+  showToast('Anda keluar ke Mode Tamu.');
+});
+
+function handleClaimDaily() {
+  const res = accountManager.claimDailyBonus();
+  if (res.ok) {
+    AudioFX.coin();
+    syncAccountUI();
+    renderShop();
+    showToast(`🎁 Bonus Harian +${res.amount} 🪙 Koin berhasil diklaim!`);
+  }
+}
+$('btnDailyBonusTop').addEventListener('click', handleClaimDaily);
+$('btnClaimDailyProfile').addEventListener('click', handleClaimDaily);
+
+$('btnExportSave').addEventListener('click', () => {
+  const code = accountManager.exportSaveCode();
+  $<HTMLInputElement>('inputSaveCode').value = code;
+  navigator.clipboard?.writeText(code).catch(() => {});
+  $('saveCodeMsg').className = 'lobby-status-msg ok';
+  $('saveCodeMsg').textContent = '✓ Kode Save disalin! Simpan untuk backup/pindah perangkat.';
+});
+
+$('btnImportSave').addEventListener('click', () => {
+  const raw = $<HTMLInputElement>('inputSaveCode').value;
+  const res = accountManager.importSaveCode(raw);
+  if (!res.ok) {
+    $('saveCodeMsg').className = 'lobby-status-msg';
+    $('saveCodeMsg').textContent = res.error || 'Kode Save gagal dimuat.';
+    return;
+  }
+  AudioFX.coin();
+  syncAccountUI();
+  renderShop();
+  $('saveCodeMsg').className = 'lobby-status-msg ok';
+  $('saveCodeMsg').textContent = '✓ Progress berhasil dipulihkan & disimpan!';
+});
+
+// Cosmetic Shop
+function renderShop() {
+  const user = accountManager.getUser();
+  const p = user.progress;
+  $('shopCoins').textContent = p.coins.toLocaleString('id-ID');
+  $('tabShopTables').classList.toggle('active', shopTab === 'tables');
+  $('tabShopDecks').classList.toggle('active', shopTab === 'decks');
+
+  const grid = $('shopGrid');
+  grid.innerHTML = '';
+
+  if (shopTab === 'tables') {
+    TABLE_THEMES.forEach(item => {
+      const owned = p.ownedTables.includes(item.id);
+      const equipped = p.activeTable === item.id;
+      const canAfford = p.coins >= item.price;
+
+      const card = document.createElement('div');
+      card.className = `shop-item ${equipped ? 'equipped' : ''}`;
+      card.innerHTML = `
+        <div class="shop-preview-table" style="background:${item.previewBg};border:2px solid ${item.previewBorder}"></div>
+        <div class="shop-item-name">${item.name}</div>
+        <div class="shop-item-desc">${item.desc}</div>
+        <div class="shop-item-foot">
+          <span class="shop-price">${item.price === 0 ? 'GRATIS' : `🪙 ${item.price.toLocaleString('id-ID')}`}</span>
+          <button type="button" class="shop-action-btn ${equipped ? 'equipped' : owned ? 'equip' : 'buy'}" ${!owned && !canAfford ? 'disabled' : ''}>
+            ${equipped ? '✓ Dipakai' : owned ? 'Pakai' : canAfford ? 'Beli & Pakai' : `Kurang ${(item.price - p.coins).toLocaleString('id-ID')}`}
+          </button>
+        </div>
+      `;
+
+      const btn = card.querySelector<HTMLButtonElement>('.shop-action-btn');
+      btn?.addEventListener('click', () => {
+        if (equipped) return;
+        const res = accountManager.buyOrEquipTable(item.id);
+        if (res.ok) {
+          AudioFX.coin();
+          syncAccountUI();
+          renderShop();
+          showToast(res.action === 'bought' ? `🎨 Tema "${item.name}" dibeli & dipakai!` : `🎨 Tema "${item.name}" aktif!`);
+        }
+      });
+      grid.appendChild(card);
+    });
+  } else {
+    CARD_DECKS.forEach(item => {
+      const owned = p.ownedDecks.includes(item.id);
+      const equipped = p.activeDeck === item.id;
+      const canAfford = p.coins >= item.price;
+
+      const card = document.createElement('div');
+      card.className = `shop-item ${equipped ? 'equipped' : ''}`;
+      card.innerHTML = `
+        <div class="shop-preview-deck">
+          <div class="sp-front" style="background:${item.previewCardBg};color:${item.previewCardColor}">2♠</div>
+          <div class="sp-back" style="background:${item.previewBackBg}"></div>
+        </div>
+        <div class="shop-item-name">${item.name}</div>
+        <div class="shop-item-desc">${item.desc}</div>
+        <div class="shop-item-foot">
+          <span class="shop-price">${item.price === 0 ? 'GRATIS' : `🪙 ${item.price.toLocaleString('id-ID')}`}</span>
+          <button type="button" class="shop-action-btn ${equipped ? 'equipped' : owned ? 'equip' : 'buy'}" ${!owned && !canAfford ? 'disabled' : ''}>
+            ${equipped ? '✓ Dipakai' : owned ? 'Pakai' : canAfford ? 'Beli & Pakai' : `Kurang ${(item.price - p.coins).toLocaleString('id-ID')}`}
+          </button>
+        </div>
+      `;
+
+      const btn = card.querySelector<HTMLButtonElement>('.shop-action-btn');
+      btn?.addEventListener('click', () => {
+        if (equipped) return;
+        const res = accountManager.buyOrEquipDeck(item.id);
+        if (res.ok) {
+          AudioFX.coin();
+          syncAccountUI();
+          renderShop();
+          showToast(res.action === 'bought' ? `🃏 Deck "${item.name}" dibeli & dipakai!` : `🃏 Deck "${item.name}" aktif!`);
+        }
+      });
+      grid.appendChild(card);
+    });
+  }
+}
+
+function openShopModal() {
+  renderShop();
+  $('shopModal').classList.add('open');
+}
+
+$('btnOpenShop').addEventListener('click', openShopModal);
+$('btnLobbyShop').addEventListener('click', openShopModal);
+$('walletPill').addEventListener('click', openShopModal);
+$('btnProfOpenShop').addEventListener('click', () => {
+  $('authModal').classList.remove('open');
+  openShopModal();
+});
+$('btnCloseShop').addEventListener('click', () => $('shopModal').classList.remove('open'));
+$('tabShopTables').addEventListener('click', () => { shopTab = 'tables'; renderShop(); });
+$('tabShopDecks').addEventListener('click', () => { shopTab = 'decks'; renderShop(); });
+
+// Boot account UI & cosmetics immediately
+syncAccountUI();
 
 // Check URL for ?room=CODE invite link
 const params = new URLSearchParams(window.location.search);
@@ -1447,3 +1778,4 @@ if (inviteRoom) {
   $<HTMLInputElement>('inputRoomCode').value = clean;
   setLobbyError(`Undangan Ruangan "${clean}" terdeteksi! Masukkan nama lalu klik Gabung →`, true);
 }
+

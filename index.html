@@ -23,17 +23,20 @@
 
     <div class="top-pills">
       <div class="pill gold" id="roomPill" style="display:none;cursor:pointer" title="Klik untuk salin link undangan">🔗 Room: -----</div>
+      <button class="pill coin-pill" id="walletPill" title="Saldo Koin Anda — Klik untuk buka Toko">🪙 <span id="walletCoins">800</span></button>
+      <button class="pill bonus-pill" id="btnDailyBonusTop" style="display:none" title="Klaim Bonus Harian +250 Koin!">🎁 +250</button>
       <div class="pill gold" id="roundPill">Ronde 1</div>
       <div class="pill" id="diffPill">AI: Pro</div>
-      <div class="pill" id="rankPill">Gelar: Pemula</div>
     </div>
 
     <div class="top-actions">
+      <button class="icon-btn shop-btn" id="btnOpenShop" title="Toko Tema Meja & Deck Kartu">🛒 Toko</button>
+      <button class="icon-btn account-btn" id="btnOpenAccount" title="Akun, Login & Save Progress">👤 Masuk</button>
       <button class="icon-btn" id="btnOpenMenu" title="Menu & Multiplayer">🏠 Lobby</button>
       <button class="icon-btn" id="btnCheatSheet" title="Contekan Urutan Kartu & Kombo">📋 Urutan</button>
-      <button class="icon-btn" id="btnTutorial" title="Panduan Visual Cepat">❓ Cara Main</button>
-      <button class="icon-btn" id="btnTracker" title="Pelacak Kartu & Riwayat">📊 Pelacak</button>
-      <button class="icon-btn" id="btnRules" title="Aturan Lengkap">📖 Aturan</button>
+      <button class="icon-btn" id="btnTutorial" title="Panduan Visual Cepat">❓</button>
+      <button class="icon-btn" id="btnTracker" title="Pelacak Kartu & Riwayat">📊</button>
+      <button class="icon-btn" id="btnRules" title="Aturan Lengkap">📖</button>
       <button class="icon-btn" id="btnSettings" title="Pengaturan Meja">⚙️</button>
       <button class="icon-btn active" id="btnSound" title="Suara">🔊</button>
     </div>
@@ -224,7 +227,21 @@
         </div>
         <div class="modal-sub">Main solo melawan 3 AI berkarakter, atau buat ruangan online untuk 2–4 teman (kursi kosong otomatis diisi AI Bot).</div>
 
-        <div class="profile-box">
+        <div class="lobby-account-strip" id="lobbyAccountStrip">
+          <div class="las-left">
+            <span class="las-av" id="lasAvatar">😎</span>
+            <div>
+              <div class="las-name" id="lasName">Mode Tamu</div>
+              <div class="las-meta" id="lasMeta">🪙 800 Koin • Login untuk simpan progress permanen!</div>
+            </div>
+          </div>
+          <div class="las-actions">
+            <button type="button" class="icon-btn shop-btn" id="btnLobbyShop">🛒 Toko</button>
+            <button type="button" class="icon-btn active" id="btnLobbyAuth">👤 Login / Daftar</button>
+          </div>
+        </div>
+
+        <div class="profile-box" id="guestProfileBox">
           <div class="field-group">
             <label for="inputNickname">Nama Pemain</label>
             <input type="text" id="inputNickname" maxlength="16" placeholder="Masukkan nama Anda..." value="Pemain" />
@@ -423,10 +440,136 @@
         </thead>
         <tbody id="resBody"></tbody>
       </table>
+      <div class="reward-strip" id="resRewardStrip" style="display:none"></div>
       <div class="modal-footer" id="resFooter">
         <button class="btn btn-pass" id="btnBackToLobby">Kembali ke Lobby</button>
         <button class="btn btn-play" id="btnNextRound">Lanjut Ronde Berikutnya →</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AUTH (LOGIN / REGISTER) & PROFILE / SAVE PROGRESS -->
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal-card auth-card">
+      <!-- GUEST AUTH VIEW -->
+      <div id="authGuestView">
+        <div class="modal-title">
+          <span>👤 Akun &amp; Save Progress</span>
+          <button class="icon-btn" id="btnCloseAuth">✕</button>
+        </div>
+        <div class="modal-sub">Masuk atau buat akun baru untuk menyimpan koin, level, statistik, serta koleksi meja &amp; kartu secara permanen!</div>
+
+        <div class="shop-tabs" style="margin-bottom:14px">
+          <button type="button" class="shop-tab active" id="tabLogin">🔑 Masuk (Login)</button>
+          <button type="button" class="shop-tab" id="tabRegister">✨ Buat Akun (+500 🪙)</button>
+        </div>
+
+        <form id="authForm" class="auth-form">
+          <div class="field-group">
+            <label for="authUsername">Username</label>
+            <input type="text" id="authUsername" maxlength="16" placeholder="Contoh: JagoanCapsa" autocomplete="username" required />
+          </div>
+          <div class="field-group">
+            <label for="authPassword">Password</label>
+            <input type="password" id="authPassword" maxlength="32" placeholder="Minimal 4 karakter" autocomplete="current-password" required />
+          </div>
+          <div class="field-group" id="authAvatarGroup" style="display:none">
+            <label>Pilih Avatar Akun</label>
+            <div class="avatar-picker" id="authAvatarPicker">
+              <button type="button" class="av-opt active" data-av="😎">😎</button>
+              <button type="button" class="av-opt" data-av="🦊">🦊</button>
+              <button type="button" class="av-opt" data-av="🐯">🐯</button>
+              <button type="button" class="av-opt" data-av="🐉">🐉</button>
+              <button type="button" class="av-opt" data-av="👑">👑</button>
+              <button type="button" class="av-opt" data-av="🃏">🃏</button>
+              <button type="button" class="av-opt" data-av="🤠">🤠</button>
+              <button type="button" class="av-opt" data-av="🥷">🥷</button>
+            </div>
+          </div>
+
+          <div class="lobby-status-msg" id="authMsg"></div>
+
+          <button type="submit" class="btn btn-play" id="btnAuthSubmit" style="width:100%;justify-content:center;margin-top:4px">🔑 Masuk ke Akun</button>
+        </form>
+      </div>
+
+      <!-- LOGGED-IN PROFILE & SAVE PROGRESS VIEW -->
+      <div id="authProfileView" style="display:none">
+        <div class="modal-title">
+          <span>👤 Profil &amp; Progress</span>
+          <button class="icon-btn" id="btnCloseProfile">✕</button>
+        </div>
+
+        <div class="profile-hero">
+          <div class="ph-avatar" id="profAvatar">😎</div>
+          <div class="ph-info">
+            <div class="ph-name-row">
+              <strong id="profName">Pemain</strong>
+              <span class="badge-live" id="profLevel">Lv. 1</span>
+            </div>
+            <div class="ph-title" id="profRankTitle">Gelar: Pemula</div>
+            <div class="xp-bar-track"><div class="xp-bar-fill" id="profXpFill"></div></div>
+            <div class="xp-label" id="profXpLabel">0 / 100 XP</div>
+          </div>
+          <div class="ph-coins">
+            <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase">Saldo Koin</div>
+            <div class="ph-coins-val" id="profCoins">🪙 1.500</div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box"><span class="stat-v" id="stGames">0</span><span class="stat-l">Main</span></div>
+          <div class="stat-box"><span class="stat-v" id="stWins">0</span><span class="stat-l">Menang</span></div>
+          <div class="stat-box"><span class="stat-v" id="stRate">0%</span><span class="stat-l">Win Rate</span></div>
+          <div class="stat-box"><span class="stat-v" id="stStreak">0</span><span class="stat-l">Best Streak</span></div>
+          <div class="stat-box"><span class="stat-v" id="stBombs">0</span><span class="stat-l">BOM 2</span></div>
+          <div class="stat-box"><span class="stat-v" id="stItems">2/12</span><span class="stat-l">Koleksi</span></div>
+        </div>
+
+        <div class="daily-box">
+          <div>
+            <div style="font-weight:800;font-size:13px;color:var(--accent-gold)">🎁 Bonus Koin Harian</div>
+            <div style="font-size:11.5px;color:var(--text-muted)" id="dailyBonusDesc">Klaim +250 Koin gratis setiap hari!</div>
+          </div>
+          <button type="button" class="btn btn-play" id="btnClaimDailyProfile">Klaim +250 🪙</button>
+        </div>
+
+        <div class="save-backup-box">
+          <div style="font-size:12px;font-weight:800;color:#d8ece3;margin-bottom:6px">💾 Backup &amp; Pindah Perangkat (Save Code)</div>
+          <div class="join-row">
+            <input type="text" id="inputSaveCode" placeholder="Tempel Kode Save untuk restore..." style="font-size:12px;height:34px" />
+            <button type="button" class="icon-btn" id="btnExportSave">📤 Salin</button>
+            <button type="button" class="icon-btn active" id="btnImportSave">📥 Muat</button>
+          </div>
+          <div class="lobby-status-msg" id="saveCodeMsg" style="min-height:16px;margin-top:4px"></div>
+        </div>
+
+        <div class="modal-footer" style="justify-content:space-between">
+          <button type="button" class="btn btn-pass" id="btnLogout">🚪 Keluar Akun</button>
+          <button type="button" class="btn btn-play" id="btnProfOpenShop">🛒 Buka Toko</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: COSMETIC SHOP (TABLE THEMES & CARD DECKS) -->
+  <div class="modal-backdrop" id="shopModal">
+    <div class="modal-card shop-card">
+      <div class="modal-title">
+        <span>🛒 Toko Meja &amp; Deck Kartu</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="pill coin-pill" style="cursor:default">🪙 <span id="shopCoins">1.000</span></span>
+          <button class="icon-btn" id="btnCloseShop">✕</button>
+        </div>
+      </div>
+      <div class="modal-sub">Gunakan koin dari kemenangan, BOM kartu 2 (+75 🪙), dan bonus harian untuk membuka tampilan meja &amp; deck kartu eksklusif!</div>
+
+      <div class="shop-tabs">
+        <button type="button" class="shop-tab active" id="tabShopTables">🎨 Tema Meja (6)</button>
+        <button type="button" class="shop-tab" id="tabShopDecks">🃏 Deck Kartu (6)</button>
+      </div>
+
+      <div class="shop-grid" id="shopGrid"></div>
     </div>
   </div>
 

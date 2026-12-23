@@ -723,6 +723,293 @@ input[type="text"]:focus { border-color: var(--accent-gold); }
   .hand-container .card { margin-left: -26px; }
   .card-rank { font-size: 14px; }
   .card-center-suit { font-size: 24px; }
-  .brand-sub, .top-pills .pill:not(.gold) { display: none; }
-  .mode-grid, .tut-combo-grid { grid-template-columns: 1fr; }
+  .brand-sub, .top-pills .pill:not(.gold):not(.coin-pill):not(.bonus-pill) { display: none; }
+  .mode-grid, .tut-combo-grid, .shop-grid { grid-template-columns: 1fr; }
 }
+
+/* =========================================================
+ * 6 TABLE THEMES (data-table on #appShell)
+ * ========================================================= */
+.app-shell[data-table="royal-red"] {
+  --felt-center: #881b2f;
+  --felt-mid: #57101f;
+  --felt-edge: #28060e;
+  --panel-bg: rgba(34, 7, 14, 0.88);
+}
+.app-shell[data-table="royal-red"] .table-ring {
+  border-color: rgba(245, 200, 87, 0.34);
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.45), 0 0 0 11px rgba(48, 12, 18, 0.55), 0 0 0 13px rgba(245, 200, 87, 0.24);
+}
+
+.app-shell[data-table="ocean-midnight"] {
+  --felt-center: #145374;
+  --felt-mid: #0c354f;
+  --felt-edge: #051726;
+  --panel-bg: rgba(6, 21, 36, 0.88);
+  --panel-border: rgba(56, 189, 248, 0.32);
+}
+.app-shell[data-table="ocean-midnight"] .table-ring {
+  border-color: rgba(56, 189, 248, 0.32);
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.45), 0 0 0 11px rgba(10, 28, 46, 0.52), 0 0 0 13px rgba(56, 189, 248, 0.22);
+}
+
+.app-shell[data-table="cyber-neon"] {
+  --felt-center: #3e1468;
+  --felt-mid: #220b3d;
+  --felt-edge: #0d041a;
+  --panel-bg: rgba(16, 6, 30, 0.9);
+  --panel-border: rgba(232, 121, 249, 0.38);
+}
+.app-shell[data-table="cyber-neon"] .table-ring {
+  border-color: rgba(232, 121, 249, 0.55);
+  box-shadow: inset 0 0 80px rgba(34, 211, 238, 0.14), 0 0 28px rgba(232, 121, 249, 0.24), 0 0 0 10px rgba(18, 6, 34, 0.65), 0 0 0 12px rgba(34, 211, 238, 0.35);
+}
+
+.app-shell[data-table="sakura-zen"] {
+  --felt-center: #58274f;
+  --felt-mid: #351633;
+  --felt-edge: #170918;
+  --panel-bg: rgba(26, 10, 26, 0.88);
+  --panel-border: rgba(249, 168, 212, 0.34);
+}
+.app-shell[data-table="sakura-zen"] .table-ring {
+  border-color: rgba(249, 168, 212, 0.38);
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.4), 0 0 0 11px rgba(42, 15, 38, 0.52), 0 0 0 13px rgba(249, 168, 212, 0.24);
+}
+
+.app-shell[data-table="sultan-gold"] {
+  --felt-center: #3a2b0d;
+  --felt-mid: #1f1706;
+  --felt-edge: #0a0702;
+  --panel-bg: rgba(18, 14, 5, 0.92);
+  --panel-border: rgba(251, 191, 36, 0.48);
+}
+.app-shell[data-table="sultan-gold"] .table-ring {
+  border-color: rgba(251, 191, 36, 0.55);
+  box-shadow: inset 0 0 90px rgba(251, 191, 36, 0.12), 0 0 24px rgba(251, 191, 36, 0.18), 0 0 0 11px rgba(28, 20, 6, 0.72), 0 0 0 13px rgba(251, 191, 36, 0.36);
+}
+
+/* =========================================================
+ * 6 CARD DECK THEMES (data-deck on #appShell)
+ * ========================================================= */
+/* Obsidian Dark Deck */
+.app-shell[data-deck="obsidian"] .card {
+  background: linear-gradient(165deg, #1e293b 0%, #0f172a 100%);
+  border-color: #475569;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.12);
+}
+.app-shell[data-deck="obsidian"] .card.black { color: #f8fafc; }
+.app-shell[data-deck="obsidian"] .card.red { color: #fb7185; }
+.app-shell[data-deck="obsidian"] .card.two-card {
+  background: linear-gradient(165deg, #2b2210 0%, #141008 100%);
+  border-color: #f59e0b;
+}
+.app-shell[data-deck="obsidian"] .mini-back {
+  background: linear-gradient(135deg, #0f172a, #334155);
+  border-color: #94a3b8;
+}
+
+/* Batik Nusantara Deck */
+.app-shell[data-deck="batik"] .card {
+  background: linear-gradient(165deg, #fef9ef 0%, #f3e4c5 100%);
+  border-color: #b48a54;
+}
+.app-shell[data-deck="batik"] .card.black { color: #361c0b; }
+.app-shell[data-deck="batik"] .card.red { color: #b91c1c; }
+.app-shell[data-deck="batik"] .mini-back {
+  background: repeating-linear-gradient(45deg, #6b3a19 0 4px, #3b1e0c 4px 8px);
+  border-color: #f5c857;
+}
+
+/* Neon Cyber Deck */
+.app-shell[data-deck="neon-cyber"] .card {
+  background: linear-gradient(165deg, #170a2e 0%, #090414 100%);
+  border: 1.5px solid #22d3ee;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.6), 0 0 10px rgba(34, 211, 238, 0.25);
+}
+.app-shell[data-deck="neon-cyber"] .card.black { color: #22d3ee; }
+.app-shell[data-deck="neon-cyber"] .card.red { color: #f472b6; }
+.app-shell[data-deck="neon-cyber"] .card.two-card {
+  background: linear-gradient(165deg, #2b0f3f 0%, #12061f 100%);
+  border-color: #facc15;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.35);
+}
+.app-shell[data-deck="neon-cyber"] .mini-back {
+  background: linear-gradient(135deg, #701a75, #0e7490);
+  border-color: #22d3ee;
+}
+
+/* Emas Sultan 24K Foil Deck */
+.app-shell[data-deck="sultan-foil"] .card {
+  background: linear-gradient(155deg, #fefce8 0%, #fde047 48%, #ca8a04 100%);
+  border: 1.5px solid #fef08a;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.5), inset 0 0 0 2px rgba(120, 53, 15, 0.22);
+}
+.app-shell[data-deck="sultan-foil"] .card.black { color: #1c1202; }
+.app-shell[data-deck="sultan-foil"] .card.red { color: #991b1b; }
+.app-shell[data-deck="sultan-foil"] .mini-back {
+  background: linear-gradient(135deg, #b45309, #451a03);
+  border-color: #fde047;
+}
+
+/* Kristal Es Deck */
+.app-shell[data-deck="frost-crystal"] .card {
+  background: linear-gradient(160deg, #f8fafc 0%, #e0f2fe 55%, #bae6fd 100%);
+  border: 1.5px solid #38bdf8;
+}
+.app-shell[data-deck="frost-crystal"] .card.black { color: #0c4a6e; }
+.app-shell[data-deck="frost-crystal"] .card.red { color: #e11d48; }
+.app-shell[data-deck="frost-crystal"] .mini-back {
+  background: linear-gradient(135deg, #0369a1, #1e3a8a);
+  border-color: #7dd3fc;
+}
+
+/* =========================================================
+ * WALLET, ACCOUNT, PROFILE & SHOP UI
+ * ========================================================= */
+.coin-pill {
+  cursor: pointer;
+  background: linear-gradient(135deg, rgba(245, 200, 87, 0.22), rgba(217, 119, 6, 0.2));
+  border-color: rgba(245, 200, 87, 0.6);
+  color: #fde68a;
+  font-weight: 800;
+}
+.coin-pill:hover { filter: brightness(1.15); }
+
+.bonus-pill {
+  cursor: pointer;
+  background: linear-gradient(135deg, #f43f5e, #f59e0b);
+  border-color: #fde68a;
+  color: #fff;
+  font-weight: 900;
+  animation: pulseAmber 1.3s infinite;
+}
+
+.shop-btn {
+  background: rgba(245, 200, 87, 0.16);
+  border-color: rgba(245, 200, 87, 0.45);
+  color: #fde68a;
+}
+.account-btn {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+}
+
+.lobby-account-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: 13px; margin-bottom: 12px;
+  background: rgba(56, 189, 248, 0.09); border: 1px solid rgba(56, 189, 248, 0.3);
+}
+.las-left { display: flex; align-items: center; gap: 10px; }
+.las-av { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.1); display: grid; place-items: center; font-size: 18px; }
+.las-name { font-size: 13px; font-weight: 800; color: #fff; }
+.las-meta { font-size: 11px; color: var(--text-muted); }
+.las-actions { display: flex; gap: 6px; }
+
+.auth-card { max-width: 480px; }
+.auth-form { display: flex; flex-direction: column; gap: 11px; }
+input[type="password"] {
+  width: 100%; height: 40px; padding: 0 12px; border-radius: 10px;
+  border: 1.5px solid rgba(255,255,255,0.16); background: rgba(4, 15, 11, 0.72);
+  color: #fff; font-size: 14px; font-weight: 600; outline: none;
+  user-select: text; -webkit-user-select: text;
+}
+input[type="password"]:focus { border-color: var(--accent-gold); }
+
+.profile-hero {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px; border-radius: 14px;
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+  margin-bottom: 12px;
+}
+.ph-avatar { width: 52px; height: 52px; border-radius: 50%; background: rgba(245,200,87,0.15); border: 2px solid var(--accent-gold); display: grid; place-items: center; font-size: 26px; flex-shrink: 0; }
+.ph-info { flex: 1; min-width: 0; }
+.ph-name-row { display: flex; align-items: center; gap: 7px; font-size: 15px; }
+.ph-title { font-size: 11.5px; color: var(--accent-gold); font-weight: 700; margin: 2px 0 6px; }
+.xp-bar-track { height: 7px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+.xp-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #34d399, #38bdf8); transition: width 0.3s ease; }
+.xp-label { font-size: 10px; color: var(--text-muted); margin-top: 3px; }
+.ph-coins { text-align: right; flex-shrink: 0; }
+.ph-coins-val { font-size: 17px; font-weight: 900; color: var(--accent-gold); }
+
+.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.stat-box {
+  padding: 9px 6px; border-radius: 11px; text-align: center;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.stat-v { font-size: 16px; font-weight: 900; color: #fff; }
+.stat-l { font-size: 10.5px; color: var(--text-muted); font-weight: 600; }
+
+.daily-box {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 11px 13px; border-radius: 12px; margin-bottom: 12px;
+  background: rgba(245, 200, 87, 0.1); border: 1px solid rgba(245, 200, 87, 0.38);
+}
+.save-backup-box {
+  padding: 10px 12px; border-radius: 12px;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09);
+}
+
+.reward-strip {
+  padding: 10px 14px; border-radius: 12px; margin-bottom: 10px;
+  background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(52, 211, 153, 0.5);
+  color: #a7f3d0; font-size: 12.5px; font-weight: 800; text-align: center;
+}
+
+/* SHOP MODAL */
+.shop-card { max-width: 640px; }
+.shop-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.shop-tab {
+  height: 38px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.06); color: var(--text-muted);
+  font-size: 13px; font-weight: 800; cursor: pointer; transition: all 0.15s ease;
+}
+.shop-tab.active {
+  background: linear-gradient(135deg, rgba(245,200,87,0.28), rgba(217,119,6,0.2));
+  border-color: var(--accent-gold); color: #fef08a;
+}
+
+.shop-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.shop-item {
+  border-radius: 14px; padding: 12px;
+  background: rgba(255,255,255,0.04); border: 1.5px solid rgba(255,255,255,0.1);
+  display: flex; flex-direction: column; gap: 9px; transition: all 0.16s ease;
+}
+.shop-item.equipped { border-color: var(--accent-emerald); background: rgba(16, 185, 129, 0.12); }
+.shop-item:hover { border-color: rgba(245, 200, 87, 0.45); }
+
+.shop-preview-table {
+  height: 62px; border-radius: 10px; position: relative; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.shop-preview-table::after {
+  content: "♠ ♥ ♣ ♦";
+  font-size: 13px; letter-spacing: 5px; color: rgba(255,255,255,0.26); font-weight: 900;
+}
+
+.shop-preview-deck {
+  height: 62px; border-radius: 10px; background: rgba(0,0,0,0.28);
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.sp-front, .sp-back {
+  width: 36px; height: 50px; border-radius: 6px;
+  display: grid; place-items: center; font-weight: 900; font-size: 14px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+}
+.sp-back { border: 1.5px solid #f5e6c8; }
+
+.shop-item-name { font-size: 13.5px; font-weight: 800; color: #fff; }
+.shop-item-desc { font-size: 11px; color: var(--text-muted); line-height: 1.38; flex: 1; }
+.shop-item-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.shop-price { font-size: 12.5px; font-weight: 900; color: var(--accent-gold); }
+.shop-action-btn {
+  height: 31px; padding: 0 12px; border-radius: 8px; border: none;
+  font-size: 11.5px; font-weight: 800; cursor: pointer; transition: all 0.15s ease;
+}
+.shop-action-btn.buy { background: linear-gradient(135deg, #f5c857, #d97706); color: #1a1204; }
+.shop-action-btn.buy:disabled { opacity: 0.42; cursor: not-allowed; }
+.shop-action-btn.equip { background: rgba(56, 189, 248, 0.22); border: 1px solid rgba(56, 189, 248, 0.55); color: #bae6fd; }
+.shop-action-btn.equipped { background: rgba(16, 185, 129, 0.24); border: 1px solid rgba(52, 211, 153, 0.6); color: #6ee7b7; cursor: default; }
+
