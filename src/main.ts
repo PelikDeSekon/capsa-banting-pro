@@ -913,8 +913,8 @@ function applySnapshot(snap: StateSnapshot) {
 
     if (snap.fx.sound === 'play') {
       const isFive = snap.tablePlay && snap.tablePlay.combo.count === 5;
-      if (isFive) AudioFX.comboSlam();
-      else AudioFX.playCard();
+      if (isFive) AudioFX.comboSlam(activeFx);
+      else AudioFX.playCard(activeFx);
       if (mappedMode) spawnParticles(mappedMode, isFive ? 40 : 24, Boolean(isFive));
     } else if (snap.fx.sound === 'pass') AudioFX.pass();
     else if (snap.fx.sound === 'slam') {
@@ -2241,7 +2241,7 @@ function renderShop() {
         if (equipped) return;
         const res = accountManager.buyOrEquipEffect(item.id);
         if (res.ok) {
-          AudioFX.coin();
+          AudioFX.slam(item.id);
           triggerFxPreview(item.id);
           syncAccountUI();
           renderShop();
