@@ -912,12 +912,14 @@ function applySnapshot(snap: StateSnapshot) {
     const mappedMode = fxModeMap[activeFx];
 
     if (snap.fx.sound === 'play') {
-      AudioFX.playCard();
-      if (mappedMode) spawnParticles(mappedMode, 52, false);
+      const isFive = snap.tablePlay && snap.tablePlay.combo.count === 5;
+      if (isFive) AudioFX.comboSlam();
+      else AudioFX.playCard();
+      if (mappedMode) spawnParticles(mappedMode, isFive ? 40 : 24, Boolean(isFive));
     } else if (snap.fx.sound === 'pass') AudioFX.pass();
     else if (snap.fx.sound === 'slam') {
-      AudioFX.slam();
-      spawnParticles(mappedMode || 'fire', 120, true);
+      AudioFX.slam(activeFx);
+      spawnParticles(mappedMode || 'fire', 54, true);
     } else if (snap.fx.sound === 'emote') AudioFX.emote();
     else if (snap.fx.sound === 'join') AudioFX.join();
     else if (snap.fx.sound === 'win') {
@@ -2126,9 +2128,9 @@ function triggerFxPreview(effectId: string) {
 
 $('btnTestFx').addEventListener('click', () => {
   const fx = accountManager.getUser().progress.activeEffect || 'rainbow-holo';
-  AudioFX.slam();
+  AudioFX.slam(fx);
   triggerFxPreview(fx);
-  showToast('✨ Efek Visual aktif sedang diuji!');
+  showToast('✨ Efek Visual & Suara Banting sedang diuji!');
 });
 
 function renderShop() {
@@ -2289,11 +2291,11 @@ heroStage.addEventListener('pointerleave', () => {
 });
 heroStage.addEventListener('click', e => {
   if ((e.target as HTMLElement).closest('button')) return;
-  AudioFX.slam();
+  const fx = accountManager.getUser().progress.activeEffect || 'classic';
+  AudioFX.slam(fx);
   heroFan.classList.remove('pop-burst');
   void heroFan.offsetWidth;
   heroFan.classList.add('pop-burst');
-  const fx = accountManager.getUser().progress.activeEffect || 'classic';
   triggerFxPreview(fx);
 });
 
