@@ -4,41 +4,53 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Capsa Banting Pro — Multiplayer 1–4 Pemain</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f4431'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='38' fill='%23f5c857'%3E%E2%99%A0%3C/text%3E%3C/svg%3E" />
 </head>
 <body>
 <div class="app-shell" id="appShell">
+  <canvas id="fxCanvas" class="fx-canvas"></canvas>
+  <div class="table-vignette"></div>
   <div class="table-ring"></div>
-  <div class="table-watermark">CAPSA BANTING • NUSANTARA</div>
+  <div class="table-medallion">
+    <span class="med-suit">♠</span>
+    <span class="med-text">CAPSA BANTING • NUSANTARA</span>
+  </div>
 
   <!-- TOP BAR -->
   <header class="top-bar">
     <div class="brand">
       <div class="brand-emblem">♠</div>
       <div>
-        <div class="brand-title">CAPSA BANTING PRO</div>
-        <div class="brand-sub">Multiplayer 1–4 Pemain • 3♦ &amp; Bom Kartu 2</div>
+        <div class="brand-title">CAPSA BANTING <span class="brand-pro">PRO</span></div>
+        <div class="brand-sub">VIP Lounge • 1–4 Pemain</div>
       </div>
+      <div class="pill gold" id="roomPill" style="display:none;cursor:pointer;margin-left:6px" title="Klik untuk salin link undangan">🔗 Room: -----</div>
     </div>
 
-    <div class="top-pills">
-      <div class="pill gold" id="roomPill" style="display:none;cursor:pointer" title="Klik untuk salin link undangan">🔗 Room: -----</div>
-      <button class="pill coin-pill" id="walletPill" title="Saldo Koin Anda — Klik untuk buka Toko">🪙 <span id="walletCoins">800</span></button>
-      <button class="pill bonus-pill" id="btnDailyBonusTop" style="display:none" title="Klaim Bonus Harian +250 Koin!">🎁 +250</button>
-      <div class="pill gold" id="roundPill">Ronde 1</div>
-      <div class="pill" id="diffPill">AI: Pro</div>
+    <div class="hud-capsule">
+      <div class="hud-item" id="roundPill">Ronde 1</div>
+      <span class="hud-sep"></span>
+      <div class="hud-item muted" id="diffPill">AI: Pro</div>
+      <span class="hud-sep"></span>
+      <button class="hud-coin-btn" id="walletPill" title="Saldo Koin Anda — Klik untuk buka Toko">🪙 <span id="walletCoins">800</span></button>
+      <button class="hud-bonus-btn" id="btnDailyBonusTop" style="display:none" title="Klaim Bonus Harian +250 Koin!">🎁 +250</button>
     </div>
 
     <div class="top-actions">
       <button class="icon-btn shop-btn" id="btnOpenShop" title="Toko Tema Meja & Deck Kartu">🛒 Toko</button>
       <button class="icon-btn account-btn" id="btnOpenAccount" title="Akun, Login & Save Progress">👤 Masuk</button>
       <button class="icon-btn" id="btnOpenMenu" title="Menu & Multiplayer">🏠 Lobby</button>
-      <button class="icon-btn" id="btnCheatSheet" title="Contekan Urutan Kartu & Kombo">📋 Urutan</button>
-      <button class="icon-btn" id="btnTutorial" title="Panduan Visual Cepat">❓</button>
-      <button class="icon-btn" id="btnTracker" title="Pelacak Kartu & Riwayat">📊</button>
-      <button class="icon-btn" id="btnRules" title="Aturan Lengkap">📖</button>
-      <button class="icon-btn" id="btnSettings" title="Pengaturan Meja">⚙️</button>
-      <button class="icon-btn active" id="btnSound" title="Suara">🔊</button>
+      <div class="util-group">
+        <button class="util-btn" id="btnCheatSheet" title="Contekan Urutan Kartu & Kombo">📋</button>
+        <button class="util-btn" id="btnTracker" title="Pelacak Kartu & Riwayat">📊</button>
+        <button class="util-btn" id="btnTutorial" title="Panduan Visual Cepat">❓</button>
+        <button class="util-btn" id="btnRules" title="Aturan Lengkap">📖</button>
+        <button class="util-btn" id="btnSettings" title="Pengaturan Meja">⚙️</button>
+        <button class="util-btn active" id="btnSound" title="Suara">🔊</button>
+      </div>
     </div>
   </header>
 

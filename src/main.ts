@@ -124,6 +124,90 @@ function showToast(msg: string) {
   el._t = window.setTimeout(() => el.classList.remove('show'), 2200);
 }
 
+// 60fps Canvas Particle Burst (Confetti on Win/Shop & Fire Sparks on BOM)
+interface Particle {
+  x: number; y: number; vx: number; vy: number;
+  size: number; color: string; rot: number; vrot: number;
+  life: number; maxLife: number; shape: 'rect' | 'circle';
+}
+const fxParticles: Particle[] = [];
+let fxAnimId: number | null = null;
+
+function spawnParticles(mode: 'confetti' | 'fire') {
+  const canvas = $<HTMLCanvasElement>('fxCanvas');
+  if (!canvas) return;
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const cx = canvas.width / 2;
+  const cy = mode === 'fire' ? canvas.height * 0.48 : canvas.height * 0.35;
+  const colors = mode === 'fire'
+    ? ['#f59e0b', '#ef4444', '#fde047', '#fb923c', '#ffffff']
+    : ['#f5c857', '#34d399', '#38bdf8', '#f43f5e', '#a78bfa', '#fef08a'];
+  const count = mode === 'fire' ? 55 : 85;
+
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = mode === 'fire' ? 4 + Math.random() * 11 : 3 + Math.random() * 9;
+    fxParticles.push({
+      x: cx + (Math.random() - 0.5) * 40,
+      y: cy + (Math.random() - 0.5) * 30,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - (mode === 'confetti' ? 4 : 2),
+      size: mode === 'fire' ? 3 + Math.random() * 4 : 5 + Math.random() * 6,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.25,
+      life: 0,
+      maxLife: mode === 'fire' ? 36 + Math.random() * 24 : 75 + Math.random() * 45,
+      shape: mode === 'fire' ? 'circle' : 'rect'
+    });
+  }
+
+  if (fxAnimId !== null) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const tick = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let i = fxParticles.length - 1; i >= 0; i--) {
+      const p = fxParticles[i];
+      p.life++;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.22;
+      p.vx *= 0.985;
+      p.rot += p.vrot;
+      const alpha = Math.max(0, 1 - p.life / p.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      if (p.shape === 'circle') {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillRect(-p.size / 2, -p.size * 0.3, p.size, p.size * 0.6);
+      }
+      ctx.restore();
+      if (p.life >= p.maxLife) fxParticles.splice(i, 1);
+    }
+    if (fxParticles.length > 0) {
+      fxAnimId = requestAnimationFrame(tick);
+    } else {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      fxAnimId = null;
+    }
+  };
+  fxAnimId = requestAnimationFrame(tick);
+}
+
+// Drag-sweep selection state for smooth multi-card picking
+let sweepActive = false;
+let sweepMode: 'select' | 'deselect' = 'select';
+window.addEventListener('pointerup', () => { sweepActive = false; });
+
 function makeBotForSeat(seat: number): InternalPlayer {
   const bot = DEFAULT_BOTS[(seat - 1 + 3) % 3];
   return {
@@ -587,12 +671,16 @@ function applySnapshot(snap: StateSnapshot) {
     lastFxSeq = snap.fx.seq;
     if (snap.fx.sound === 'play') AudioFX.playCard();
     else if (snap.fx.sound === 'pass') AudioFX.pass();
-    else if (snap.fx.sound === 'slam') AudioFX.slam();
+    else if (snap.fx.sound === 'slam') { AudioFX.slam(); spawnParticles('fire'); }
     else if (snap.fx.sound === 'emote') AudioFX.emote();
     else if (snap.fx.sound === 'join') AudioFX.join();
     else if (snap.fx.sound === 'win') {
-      if (snap.roundResult && snap.roundResult.winnerSeat === snap.mySeat) AudioFX.win();
-      else AudioFX.lose();
+      if (snap.roundResult && snap.roundResult.winnerSeat === snap.mySeat) {
+        AudioFX.win();
+        spawnParticles('confetti');
+      } else {
+        AudioFX.lose();
+      }
     }
 
     if (snap.fx.callout) triggerDramatic(snap.fx.callout, Boolean(snap.fx.shake));
@@ -664,11 +752,23 @@ function getPlayerTitle(wins: number, chips: number): string {
 
 function createCardEl(
   card: Card,
-  opts: { interactive?: boolean; must3D?: boolean; unplayable?: boolean; groupTag?: string; dealIndex?: number }
+  opts: {
+    interactive?: boolean;
+    must3D?: boolean;
+    unplayable?: boolean;
+    groupTag?: string;
+    dealIndex?: number;
+    fanRot?: number;
+    fanY?: number;
+  }
 ): HTMLElement {
   const el = document.createElement('div');
-  el.className = `card ${card.color} ${card.rank === 12 ? 'two-card' : ''}`;
+  const isCourt = card.rank >= 8;
+  el.className = `card ${card.color} ${isCourt ? 'court-card' : ''} ${card.rank === 12 ? 'two-card' : ''}`;
   el.dataset.id = String(card.id);
+  if (opts.fanRot !== undefined) el.style.setProperty('--fan-rot', `${opts.fanRot.toFixed(2)}deg`);
+  if (opts.fanY !== undefined) el.style.setProperty('--fan-y', `${opts.fanY.toFixed(1)}px`);
+
   el.innerHTML = `
     ${opts.groupTag ? `<span class="card-group-tag">${opts.groupTag}</span>` : ''}
     <div class="card-corner">
@@ -690,13 +790,35 @@ function createCardEl(
     if (selectedIds.has(card.id)) el.classList.add('selected');
     if (hintedIds.has(card.id)) el.classList.add('hinted');
     if (opts.must3D && card.id === 0) el.classList.add('must-3d');
-    el.addEventListener('click', () => {
-      if (!currentSnapshot || !currentSnapshot.roundActive) return;
+
+    el.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || !currentSnapshot || !currentSnapshot.roundActive) return;
+      e.preventDefault();
       AudioFX.click();
       hintedIds.clear();
-      if (selectedIds.has(card.id)) selectedIds.delete(card.id);
-      else selectedIds.add(card.id);
+      sweepActive = true;
+      if (selectedIds.has(card.id)) {
+        sweepMode = 'deselect';
+        selectedIds.delete(card.id);
+      } else {
+        sweepMode = 'select';
+        selectedIds.add(card.id);
+      }
       renderHandAndControls(currentSnapshot, false);
+    });
+
+    el.addEventListener('pointerenter', () => {
+      if (!sweepActive || !currentSnapshot || !currentSnapshot.roundActive) return;
+      const had = selectedIds.has(card.id);
+      if (sweepMode === 'select' && !had) {
+        selectedIds.add(card.id);
+        AudioFX.click();
+        renderHandAndControls(currentSnapshot, false);
+      } else if (sweepMode === 'deselect' && had) {
+        selectedIds.delete(card.id);
+        AudioFX.click();
+        renderHandAndControls(currentSnapshot, false);
+      }
     });
   }
   return el;
@@ -938,15 +1060,22 @@ function renderHandAndControls(snap: StateSnapshot, dealAnim: boolean) {
       .map(card => ({ card }));
   }
 
+  const total = displayCards.length;
+  const mid = (total - 1) / 2;
   displayCards.forEach((item, idx) => {
     const unplayable = isMyTurn && !playableIds.has(item.card.id);
+    const norm = total > 1 ? (idx - mid) / Math.max(1, mid) : 0; // -1 .. +1
+    const fanRot = norm * Math.min(6.5, total * 0.55);
+    const fanY = norm * norm * Math.min(12, total * 0.9);
     handEl.appendChild(
       createCardEl(item.card, {
         interactive: true,
         must3D: snap.mustInclude3D,
         unplayable,
         groupTag: item.groupTag,
-        dealIndex: dealAnim ? idx : undefined
+        dealIndex: dealAnim ? idx : undefined,
+        fanRot,
+        fanY
       })
     );
   });
@@ -1705,6 +1834,7 @@ function renderShop() {
         const res = accountManager.buyOrEquipTable(item.id);
         if (res.ok) {
           AudioFX.coin();
+          if (res.action === 'bought') spawnParticles('confetti');
           syncAccountUI();
           renderShop();
           showToast(res.action === 'bought' ? `🎨 Tema "${item.name}" dibeli & dipakai!` : `🎨 Tema "${item.name}" aktif!`);
@@ -1741,6 +1871,7 @@ function renderShop() {
         const res = accountManager.buyOrEquipDeck(item.id);
         if (res.ok) {
           AudioFX.coin();
+          if (res.action === 'bought') spawnParticles('confetti');
           syncAccountUI();
           renderShop();
           showToast(res.action === 'bought' ? `🃏 Deck "${item.name}" dibeli & dipakai!` : `🃏 Deck "${item.name}" aktif!`);
